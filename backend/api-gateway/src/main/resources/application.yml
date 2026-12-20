@@ -1,0 +1,136 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      default-filters:
+        - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials, RETAIN_UNIQUE
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOriginPatterns: "*"
+            allowedMethods:
+              - GET
+              - POST
+              - PUT
+              - PATCH
+              - DELETE
+              - OPTIONS
+            allowedHeaders: "*"
+            allowCredentials: true
+      routes:
+        - id: auth-service
+          uri: lb://auth-service
+          predicates:
+            - Path=/api/auth/**
+        - id: plant-image-service
+          uri: lb://plant-image-service
+          predicates:
+            - Path=/api/plant-images/**, /api/parcels/**
+        - id: disease-diagnosis-service
+          uri: lb://disease-diagnosis-service
+          predicates:
+            - Path=/api/disease-diagnoses/**
+        - id: agronomist-review-service
+          uri: lb://agronomist-review-service
+          predicates:
+            - Path=/api/agronomist-reviews/**
+        - id: plant-health-alert-service
+          uri: lb://plant-health-alert-service
+          predicates:
+            - Path=/api/alerts/**
+        - id: notification-service
+          uri: lb://notification-service
+          predicates:
+            - Path=/api/notifications/**
+        - id: dataset-service
+          uri: lb://dataset-service
+          predicates:
+            - Path=/api/dataset/**
+
+        # Aggregated OpenAPI docs via API Gateway
+        - id: auth-service-openapi
+          uri: lb://auth-service
+          predicates:
+            - Path=/v3/api-docs/auth
+          filters:
+            - RewritePath=/v3/api-docs/auth, /v3/api-docs
+        - id: plant-image-service-openapi
+          uri: lb://plant-image-service
+          predicates:
+            - Path=/v3/api-docs/plant-image
+          filters:
+            - RewritePath=/v3/api-docs/plant-image, /v3/api-docs
+        - id: disease-diagnosis-service-openapi
+          uri: lb://disease-diagnosis-service
+          predicates:
+            - Path=/v3/api-docs/diagnosis
+          filters:
+            - RewritePath=/v3/api-docs/diagnosis, /v3/api-docs
+        - id: agronomist-review-service-openapi
+          uri: lb://agronomist-review-service
+          predicates:
+            - Path=/v3/api-docs/review
+          filters:
+            - RewritePath=/v3/api-docs/review, /v3/api-docs
+        - id: plant-health-alert-service-openapi
+          uri: lb://plant-health-alert-service
+          predicates:
+            - Path=/v3/api-docs/alert
+          filters:
+            - RewritePath=/v3/api-docs/alert, /v3/api-docs
+        - id: notification-service-openapi
+          uri: lb://notification-service
+          predicates:
+            - Path=/v3/api-docs/notification
+          filters:
+            - RewritePath=/v3/api-docs/notification, /v3/api-docs
+        - id: dataset-service-openapi
+          uri: lb://dataset-service
+          predicates:
+            - Path=/v3/api-docs/dataset
+          filters:
+            - RewritePath=/v3/api-docs/dataset, /v3/api-docs
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URI:http://localhost:8761/eureka/}
+  instance:
+    prefer-ip-address: true
+
+app:
+  security:
+    jwt:
+      secret: ${JWT_SECRET:b2xpdmUtZGlzZWFzZS1wbGF0Zm9ybS1zdXBlci1zZWN1cmUtand0LXNlY3JldC1rZXktMjAyNi1vbHYy}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    urls:
+      - name: Auth Service
+        url: /v3/api-docs/auth
+      - name: Plant Image Service
+        url: /v3/api-docs/plant-image
+      - name: Disease Diagnosis Service
+        url: /v3/api-docs/diagnosis
+      - name: Agronomist Review Service
+        url: /v3/api-docs/review
+      - name: Plant Health Alert Service
+        url: /v3/api-docs/alert
+      - name: Notification Service
+        url: /v3/api-docs/notification
+      - name: Dataset Service
+        url: /v3/api-docs/dataset
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway
+  endpoint:
+    health:
+      show-details: when_authorized

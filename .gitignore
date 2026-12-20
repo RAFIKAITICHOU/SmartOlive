@@ -1,0 +1,45 @@
+# Java / Maven
+target/
+*.jar
+*.war
+*.ear
+*.class
+.mvn/timing.properties
+.mvn/wrapper/maven-wrapper.jar
+
+# Environment & Secrets
+.env
+.env.local
+*.pem
+*.key
+*.p12
+*.jks
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Python (Sprint 2)
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Flutter (Sprint 3)
+mobile/.dart_tool/
+mobile/build/
+mobile/.flutter-plugins*
+
+# Logs & Coverage
+*.log
+logs/
+jacoco.exec

@@ -1,0 +1,36 @@
+syntax = "proto3";
+
+package olive.diagnosis.v1;
+
+option java_multiple_files = true;
+option java_package = "com.olive.diagnosis.grpc.v1";
+option java_outer_classname = "DiseaseInferenceProto";
+
+// Synchronous inference contract between disease-diagnosis-service (Java)
+// and disease-inference-worker (Python / PyTorch / YOLO11).
+// Full integration implemented in Sprint 2.
+service DiseaseInference {
+  rpc AnalyzeImage (ImageRequest) returns (DiagnosisResponse);
+}
+
+message ImageRequest {
+  string image_id = 1;
+  string object_key = 2;       // Internal MinIO object key (never a client-supplied URL)
+  string correlation_id = 3;
+  string organ_type = 4;       // LEAF, FRUIT, TREE
+}
+
+message Detection {
+  string disease = 1;          // peacock_spot, aculus, tuberculosis, psyllid, black_scale, anthracnose, olive_fly
+  float confidence = 2;
+  repeated float bounding_box = 3; // [x_min, y_min, x_max, y_max] normalized
+}
+
+message DiagnosisResponse {
+  string image_id = 1;
+  repeated Detection detections = 2;
+  string model_version = 3;
+  string status = 4;           // COMPLETED, ABSTAINED, FAILED
+  string error_message = 5;
+  int64 inference_time_ms = 6;
+}
