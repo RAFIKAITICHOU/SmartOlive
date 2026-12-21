@@ -48,7 +48,14 @@ class AuthRepository {
   }
 
   Future<UserProfile?> restoreSession() async {
-    final token = await _tokenStorage.getAccessToken();
+    String? token;
+    try {
+      token = await _tokenStorage
+          .getAccessToken()
+          .timeout(const Duration(seconds: 3), onTimeout: () => null);
+    } catch (_) {
+      return null;
+    }
     if (token == null || token.isEmpty) {
       return null;
     }
@@ -56,7 +63,9 @@ class AuthRepository {
       final response = await _dio.get('/api/auth/me');
       return UserProfile.fromJson(response.data as Map<String, dynamic>);
     } catch (_) {
-      await _tokenStorage.clear();
+      try {
+        await _tokenStorage.clear();
+      } catch (_) {}
       return null;
     }
   }
