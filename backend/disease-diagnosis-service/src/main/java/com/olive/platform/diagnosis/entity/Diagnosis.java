@@ -183,6 +183,14 @@ public class Diagnosis {
         }
     }
 
+    public void markConfirmed(String validatedDisease) {
+        this.status = DiagnosisStatus.CONFIRMED;
+        if (validatedDisease != null && !validatedDisease.isBlank()) {
+            this.primaryDisease = validatedDisease;
+        }
+        this.provisionalWarning = "Diagnostic confirmé par un agronome.";
+    }
+
     public UUID getId() { return id; }
     public UUID getImageId() { return imageId; }
     public UUID getParcelId() { return parcelId; }

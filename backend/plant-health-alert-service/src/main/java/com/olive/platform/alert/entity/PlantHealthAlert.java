@@ -38,8 +38,23 @@ public class PlantHealthAlert {
     @Column(name = "priority_level", nullable = false, length = 32)
     private String priorityLevel;
 
+    @Column(name = "severity_level", length = 32)
+    private String severityLevel;
+
+    @Column(name = "affected_area_pct")
+    private Double affectedAreaPct;
+
+    @Column(name = "confidence")
+    private Double confidence;
+
+    @Column(name = "agronomist_comment", length = 1000)
+    private String agronomistComment;
+
     @Column(name = "status", nullable = false, length = 32)
     private String status;
+
+    @Column(name = "acknowledged_at")
+    private Instant acknowledgedAt;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -47,15 +62,32 @@ public class PlantHealthAlert {
     protected PlantHealthAlert() {
     }
 
-    public PlantHealthAlert(UUID reviewId, UUID diagnosisId, UUID parcelId, UUID ownerId, String disease, String priorityLevel, String status) {
+    public PlantHealthAlert(
+            UUID reviewId,
+            UUID diagnosisId,
+            UUID parcelId,
+            UUID ownerId,
+            String disease,
+            Double priorityScore,
+            String priorityLevel,
+            String severityLevel,
+            Double affectedAreaPct,
+            Double confidence,
+            String agronomistComment
+    ) {
         this.id = UUID.randomUUID();
         this.reviewId = reviewId;
         this.diagnosisId = diagnosisId;
         this.parcelId = parcelId;
         this.ownerId = ownerId;
         this.disease = disease;
+        this.priorityScore = priorityScore;
         this.priorityLevel = priorityLevel;
-        this.status = status;
+        this.severityLevel = severityLevel;
+        this.affectedAreaPct = affectedAreaPct;
+        this.confidence = confidence;
+        this.agronomistComment = agronomistComment;
+        this.status = "ACTIVE";
     }
 
     @PrePersist
@@ -66,13 +98,24 @@ public class PlantHealthAlert {
         this.createdAt = Instant.now();
     }
 
+    public void acknowledge() {
+        this.status = "ACKNOWLEDGED";
+        this.acknowledgedAt = Instant.now();
+    }
+
     public UUID getId() { return id; }
     public UUID getReviewId() { return reviewId; }
     public UUID getDiagnosisId() { return diagnosisId; }
     public UUID getParcelId() { return parcelId; }
     public UUID getOwnerId() { return ownerId; }
     public String getDisease() { return disease; }
+    public Double getPriorityScore() { return priorityScore; }
     public String getPriorityLevel() { return priorityLevel; }
+    public String getSeverityLevel() { return severityLevel; }
+    public Double getAffectedAreaPct() { return affectedAreaPct; }
+    public Double getConfidence() { return confidence; }
+    public String getAgronomistComment() { return agronomistComment; }
     public String getStatus() { return status; }
+    public Instant getAcknowledgedAt() { return acknowledgedAt; }
     public Instant getCreatedAt() { return createdAt; }
 }

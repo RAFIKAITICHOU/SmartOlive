@@ -67,6 +67,9 @@ public class AnnotatedSample {
     public UUID getImageId() { return imageId; }
     public UUID getDiagnosisId() { return diagnosisId; }
     public UUID getReviewId() { return reviewId; }
+    public UUID getAgronomistId() { return agronomistId; }
+    public String getOriginalPrediction() { return originalPrediction; }
     public String getCorrectedLabel() { return correctedLabel; }
+    public String getModelVersion() { return modelVersion; }
     public Instant getValidatedAt() { return validatedAt; }
 }

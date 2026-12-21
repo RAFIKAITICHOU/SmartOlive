@@ -19,7 +19,12 @@ Plateforme distribuée basée sur une architecture **microservices (Java 21 / Sp
   - `ai-worker` (Python / gRPC `:50051` + FastAPI `:8000`) : préchargement des modèles au démarrage, lecteur MinIO sécurisé, calibration *temperature scaling* et seuil d'abstention (`EF07`, `EF08`)
   - `disease-diagnosis-service` : contrat gRPC généré depuis `proto/disease_inference.proto`, file asynchrone RabbitMQ + Dead Letter Queues (`diagnosis.requested`, `diagnosis.completed`, `diagnosis.failed`), idempotence (`Idempotency-Key` + `processed_events`), gestion de l'incertitude (`ABSTAINED`) et résilience **Resilience4j** (Circuit Breaker, Retry, Rate Limiter)
   - Docker Compose enrichi (PostgreSQL, MinIO `:9000/:9001`, RabbitMQ `:5672/:15672`, `disease-inference-worker`) + tests automatisés Java & Pytest
-- [ ] **Sprint 3 — Validation agronomique, alertes, notifications et application Flutter**
+- [x] **Sprint 3 — Validation agronomique, alertes, notifications et application Flutter**
+  - `agronomist-review-service` : file de validation priorisant les cas incertains (`ABSTAINED`), décisions expertes historisées (`CONFIRMED`, `CORRECTED`, `REJECTED`), publication RabbitMQ (`review.confirmed`, `review.corrected`, `review.rejected`)
+  - `dataset-service` : conservation idempotente des annotations corrigées et export CSV (`/api/dataset/export`)
+  - `plant-health-alert-service` : création d'alertes **exclusivement après confirmation humaine (`RG03`)**, priorité `gravité × surface × confiance`, accusé de réception
+  - `notification-service` : notifications applicatives événementielles idempotentes (`diagnosis.completed`, `alert.created`, `review.rejected`)
+  - Application mobile **Flutter** (`mobile/`) en Clean Architecture + Riverpod + Dio (JWT & auto-refresh) + Secure Storage + Image Picker, couvrant les 3 profils (Agriculteur, Agronome, Administrateur)
 - [ ] **Sprint 4 — Tests avancés, SonarQube, CI/CD complet, monitoring et déploiement**
 
 ## Architecture du dépôt

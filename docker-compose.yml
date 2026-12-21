@@ -20,7 +20,7 @@ services:
       - olive-net
 
   minio:
-    image: minio/minio:latest
+    image: cgr.dev/chainguard/minio:latest
     container_name: olive-minio
     command: server /data --console-address ":9001"
     environment:
@@ -31,11 +31,6 @@ services:
       - "9001:9001"
     volumes:
       - minio_data:/data
-    healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://localhost:9000/minio/health/live || exit 1"]
-      interval: 15s
-      timeout: 5s
-      retries: 5
     networks:
       - olive-net
 
@@ -82,7 +77,7 @@ services:
       - ./ai-worker/weights:/app/weights:ro
     depends_on:
       minio:
-        condition: service_healthy
+        condition: service_started
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:8000/health || exit 1"]
       interval: 15s
@@ -179,7 +174,7 @@ services:
       discovery-service:
         condition: service_healthy
       minio:
-        condition: service_healthy
+        condition: service_started
       rabbitmq:
         condition: service_healthy
     networks:
@@ -229,12 +224,18 @@ services:
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-olive_admin}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-olive_secret_dev_change_me}
       JWT_SECRET: ${JWT_SECRET:-b2xpdmUtZGlzZWFzZS1wbGF0Zm9ybS1zdXBlci1zZWN1cmUtand0LXNlY3JldC1rZXktMjAyNi1vbHYy}
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-olive_mq}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-olive_mq_secret_change_me}
     ports:
       - "8084:8084"
     depends_on:
       postgres:
         condition: service_healthy
       discovery-service:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
     networks:
       - olive-net
@@ -250,12 +251,18 @@ services:
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-olive_admin}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-olive_secret_dev_change_me}
       JWT_SECRET: ${JWT_SECRET:-b2xpdmUtZGlzZWFzZS1wbGF0Zm9ybS1zdXBlci1zZWN1cmUtand0LXNlY3JldC1rZXktMjAyNi1vbHYy}
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-olive_mq}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-olive_mq_secret_change_me}
     ports:
       - "8085:8085"
     depends_on:
       postgres:
         condition: service_healthy
       discovery-service:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
     networks:
       - olive-net
@@ -271,12 +278,18 @@ services:
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-olive_admin}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-olive_secret_dev_change_me}
       JWT_SECRET: ${JWT_SECRET:-b2xpdmUtZGlzZWFzZS1wbGF0Zm9ybS1zdXBlci1zZWN1cmUtand0LXNlY3JldC1rZXktMjAyNi1vbHYy}
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-olive_mq}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-olive_mq_secret_change_me}
     ports:
       - "8086:8086"
     depends_on:
       postgres:
         condition: service_healthy
       discovery-service:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
     networks:
       - olive-net
@@ -292,12 +305,18 @@ services:
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-olive_admin}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-olive_secret_dev_change_me}
       JWT_SECRET: ${JWT_SECRET:-b2xpdmUtZGlzZWFzZS1wbGF0Zm9ybS1zdXBlci1zZWN1cmUtand0LXNlY3JldC1rZXktMjAyNi1vbHYy}
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-olive_mq}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-olive_mq_secret_change_me}
     ports:
       - "8087:8087"
     depends_on:
       postgres:
         condition: service_healthy
       discovery-service:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
     networks:
       - olive-net

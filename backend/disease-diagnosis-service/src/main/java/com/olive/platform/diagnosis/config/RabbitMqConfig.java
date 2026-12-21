@@ -96,6 +96,21 @@ public class RabbitMqConfig {
     }
 
     @Bean
+    public Queue reviewConfirmedQueue(
+            @Value("${app.rabbitmq.review-confirmed-queue:diagnosis.review.confirmed.queue}") String name
+    ) {
+        return QueueBuilder.durable(name).build();
+    }
+
+    @Bean
+    public Binding reviewConfirmedBinding(
+            Queue reviewConfirmedQueue,
+            TopicExchange oliveEventsExchange
+    ) {
+        return BindingBuilder.bind(reviewConfirmedQueue).to(oliveEventsExchange).with("review.confirmed");
+    }
+
+    @Bean
     public MessageConverter jacksonMessageConverter() {
         return new Jackson2JsonMessageConverter();
     }

@@ -15,6 +15,14 @@ spring:
   flyway:
     enabled: true
     baseline-on-migrate: true
+  rabbitmq:
+    host: ${SPRING_RABBITMQ_HOST:localhost}
+    port: ${SPRING_RABBITMQ_PORT:5672}
+    username: ${SPRING_RABBITMQ_USERNAME:olive_mq}
+    password: ${SPRING_RABBITMQ_PASSWORD:olive_mq_secret_change_me}
+    listener:
+      simple:
+        default-requeue-rejected: false
 
 eureka:
   client:
@@ -27,6 +35,16 @@ app:
   security:
     jwt:
       secret: ${JWT_SECRET:b2xpdmUtZGlzZWFzZS1wbGF0Zm9ybS1zdXBlci1zZWN1cmUtand0LXNlY3JldC1rZXktMjAyNi1vbHYy}
+  rabbitmq:
+    exchange: olive.events
+    dlx-exchange: olive.events.dlx
+    diagnosis-completed-queue: review.diagnosis.completed.queue
+    diagnosis-completed-dlq: review.diagnosis.completed.dlq
+    routing-keys:
+      diagnosis-completed: diagnosis.completed
+      review-confirmed: review.confirmed
+      review-corrected: review.corrected
+      review-rejected: review.rejected
 
 springdoc:
   api-docs:

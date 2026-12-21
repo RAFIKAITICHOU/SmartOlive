@@ -2,6 +2,7 @@ package com.olive.platform.diagnosis.service;
 
 import com.olive.platform.diagnosis.dto.DiagnosisRequestedEvent;
 import com.olive.platform.diagnosis.dto.ImageUploadedEvent;
+import com.olive.platform.diagnosis.dto.ReviewConfirmedEvent;
 import com.olive.platform.diagnosis.entity.Diagnosis;
 import com.olive.platform.diagnosis.entity.KnownImage;
 import com.olive.platform.diagnosis.entity.ProcessedEvent;
@@ -172,5 +173,18 @@ public class DiagnosisOrchestratorService {
             processedEventRepository.save(new ProcessedEvent(event.eventId(), "diagnosis.requested"));
             eventPublisher.publishDiagnosisFailed(diagnosis);
         }
+    }
+
+    @Transactional
+    public void handleReviewConfirmed(ReviewConfirmedEvent event) {
+        if (event == null || event.eventId() == null || processedEventRepository.existsById(event.eventId())) {
+            return;
+        }
+        diagnosisRepository.findById(event.diagnosisId()).ifPresent(diagnosis -> {
+            diagnosis.markConfirmed(event.validatedDisease());
+            diagnosisRepository.save(diagnosis);
+            log.info("Updated diagnosisId={} to CONFIRMED (disease={})", diagnosis.getId(), diagnosis.getPrimaryDisease());
+        });
+        processedEventRepository.save(new ProcessedEvent(event.eventId(), "review.confirmed"));
     }
 }

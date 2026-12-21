@@ -13,7 +13,7 @@ RUN apt-get update \
     && adduser --system --ingroup worker worker
 
 COPY ai-worker/requirements.txt ./requirements.txt
-RUN pip install --no-cache-dir -r requirements.txt
+RUN --mount=type=cache,target=/root/.cache/pip pip install --default-timeout=120 --retries=5 -r requirements.txt
 
 COPY proto/ ./proto/
 COPY ai-worker/app/ ./app/

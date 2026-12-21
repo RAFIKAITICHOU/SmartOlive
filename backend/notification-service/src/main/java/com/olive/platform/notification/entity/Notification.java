@@ -63,12 +63,17 @@ public class Notification {
         this.createdAt = Instant.now();
     }
 
+    public void markAsRead() {
+        this.read = true;
+    }
+
     public UUID getId() { return id; }
     public UUID getRecipientId() { return recipientId; }
     public String getEventId() { return eventId; }
     public String getType() { return type; }
     public String getTitle() { return title; }
     public String getMessage() { return message; }
+    public UUID getRelatedResourceId() { return relatedResourceId; }
     public boolean isRead() { return read; }
     public Instant getCreatedAt() { return createdAt; }
 }
