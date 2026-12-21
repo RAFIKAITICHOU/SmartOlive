@@ -62,6 +62,7 @@ class _AgronomistQueueScreenState extends ConsumerState<AgronomistQueueScreen> {
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   initialValue: decision,
+                  isExpanded: true,
                   decoration: const InputDecoration(labelText: 'Décision'),
                   items: const [
                     DropdownMenuItem(value: 'CONFIRMED', child: Text('Confirmer le diagnostic')),
@@ -76,6 +77,7 @@ class _AgronomistQueueScreenState extends ConsumerState<AgronomistQueueScreen> {
                     initialValue: oliveDiseaseCodes.contains(correctedDisease)
                         ? correctedDisease
                         : oliveDiseaseCodes.first,
+                    isExpanded: true,
                     decoration: const InputDecoration(labelText: 'Maladie corrigée'),
                     items: oliveDiseaseCodes
                         .map((c) => DropdownMenuItem(value: c, child: Text(diseaseLabelFr(c))))
@@ -87,6 +89,7 @@ class _AgronomistQueueScreenState extends ConsumerState<AgronomistQueueScreen> {
                   const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
                     initialValue: severity,
+                    isExpanded: true,
                     decoration: const InputDecoration(labelText: 'Gravité'),
                     items: const [
                       DropdownMenuItem(value: 'LOW', child: Text('Faible (LOW)')),

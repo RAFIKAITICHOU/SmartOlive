@@ -65,11 +65,12 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                 const SizedBox(height: 10),
                 DropdownButtonFormField<String>(
                   initialValue: role,
+                  isExpanded: true,
                   decoration: const InputDecoration(labelText: 'Rôle'),
                   items: const [
-                    DropdownMenuItem(value: 'ROLE_AGRONOMIST', child: Text('Agronome (ROLE_AGRONOMIST)')),
-                    DropdownMenuItem(value: 'ROLE_FARMER', child: Text('Agriculteur (ROLE_FARMER)')),
-                    DropdownMenuItem(value: 'ROLE_ADMIN', child: Text('Administrateur (ROLE_ADMIN)')),
+                    DropdownMenuItem(value: 'ROLE_AGRONOMIST', child: Text('Agronome (ROLE_AGRONOMIST)', overflow: TextOverflow.ellipsis)),
+                    DropdownMenuItem(value: 'ROLE_FARMER', child: Text('Agriculteur (ROLE_FARMER)', overflow: TextOverflow.ellipsis)),
+                    DropdownMenuItem(value: 'ROLE_ADMIN', child: Text('Administrateur (ROLE_ADMIN)', overflow: TextOverflow.ellipsis)),
                   ],
                   onChanged: (v) => setLocal(() => role = v!),
                 ),

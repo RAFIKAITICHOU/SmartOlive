@@ -195,6 +195,7 @@ class _CapturePhotoScreenState extends ConsumerState<CapturePhotoScreen> {
                   else
                     DropdownButtonFormField<String>(
                       initialValue: _selectedParcelId,
+                      isExpanded: true,
                       decoration: const InputDecoration(labelText: 'Parcelle'),
                       items: _parcels
                           .map((p) => DropdownMenuItem(

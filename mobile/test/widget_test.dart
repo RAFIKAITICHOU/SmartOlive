@@ -1,21 +1,48 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:olive_disease_mobile/core/network/dio_client.dart';
+import 'package:olive_disease_mobile/core/security/token_storage.dart';
 import 'package:olive_disease_mobile/core/theme/app_theme.dart';
 import 'package:olive_disease_mobile/features/authentication/domain/user_model.dart';
 import 'package:olive_disease_mobile/features/authentication/presentation/login_screen.dart';
 import 'package:olive_disease_mobile/features/diagnosis/domain/diagnosis_model.dart';
 
+class _InMemoryTokenStorage implements TokenStorage {
+  String? _access;
+  String? _refresh;
+
+  @override
+  Future<void> clear() async {
+    _access = null;
+    _refresh = null;
+  }
+
+  @override
+  Future<String?> getAccessToken() async => _access;
+
+  @override
+  Future<String?> getRefreshToken() async => _refresh;
+
+  @override
+  Future<void> saveTokens({required String accessToken, required String refreshToken}) async {
+    _access = accessToken;
+    _refresh = refreshToken;
+  }
+}
+
 void main() {
   testWidgets('LoginScreen renders Olive Diagnostic branding and validates empty fields', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
+        overrides: [tokenStorageProvider.overrideWithValue(_InMemoryTokenStorage())],
         child: MaterialApp(
           theme: AppTheme.light(),
           home: const LoginScreen(),
         ),
       ),
     );
+    await tester.pumpAndSettle();
 
     expect(find.text('Olive Diagnostic'), findsOneWidget);
     expect(find.text('Se connecter'), findsOneWidget);
