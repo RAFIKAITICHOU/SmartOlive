@@ -18,3 +18,21 @@ app:
   security:
     jwt:
       secret: b2xpdmUtZGlzZWFzZS1wbGF0Zm9ybS1zdXBlci1zZWN1cmUtand0LXNlY3JldC1rZXktMjAyNi1vbHYy
+  minio:
+    endpoint: http://localhost:9000
+    access-key: test_key
+    secret-key: test_secret
+    bucket: olive-plant-images-test
+  rabbitmq:
+    exchange: olive.events
+    image-uploaded-routing-key: image.uploaded
+  image:
+    quality:
+      max-size-bytes: 10485760
+      min-width: 224
+      min-height: 224
+      min-blur-variance: 35.0
+      min-brightness: 25.0
+      max-brightness: 235.0
+  antivirus:
+    mode: heuristic

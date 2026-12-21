@@ -1,0 +1,6 @@
+ALTER TABLE plant_images
+    ADD COLUMN width INTEGER,
+    ADD COLUMN height INTEGER,
+    ADD COLUMN blur_score DOUBLE PRECISION,
+    ADD COLUMN brightness_score DOUBLE PRECISION,
+    ADD COLUMN antivirus_status VARCHAR(32) NOT NULL DEFAULT 'CLEAN';

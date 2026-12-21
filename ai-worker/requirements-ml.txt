@@ -1,0 +1,5 @@
+# Optional heavy Deep Learning runtime dependencies.
+# Install these when mounting trained YOLO11n / ConvNeXt-Tiny / ResNet18 weights into /app/weights.
+torch>=2.5.0
+torchvision>=0.20.0
+ultralytics>=8.3.0

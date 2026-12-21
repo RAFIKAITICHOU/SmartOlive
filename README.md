@@ -14,7 +14,11 @@ Plateforme distribuée basée sur une architecture **microservices (Java 21 / Sp
   - Pattern **Database per Service** (PostgreSQL + migrations **Flyway**)
   - Documentation interactive **Swagger / OpenAPI 3** avec authentification Bearer JWT
   - **Dockerfiles** multi-stage, **Docker Compose** et **Jenkinsfile** initial + tests unitaires **JUnit 5 / Mockito**
-- [ ] **Sprint 2 — Intégration Deep Learning, MinIO, gRPC et RabbitMQ**
+- [x] **Sprint 2 — Intégration Deep Learning, MinIO, gRPC et RabbitMQ**
+  - `plant-image-service` : gestion des parcelles (`EF02`), contrôle qualité image (MIME réel, taille, résolution, flou Laplacien, exposition, antivirus) (`EF04`, `RG01`), stockage privé **MinIO** (`EF05`) et publication RabbitMQ `image.uploaded`
+  - `ai-worker` (Python / gRPC `:50051` + FastAPI `:8000`) : préchargement des modèles au démarrage, lecteur MinIO sécurisé, calibration *temperature scaling* et seuil d'abstention (`EF07`, `EF08`)
+  - `disease-diagnosis-service` : contrat gRPC généré depuis `proto/disease_inference.proto`, file asynchrone RabbitMQ + Dead Letter Queues (`diagnosis.requested`, `diagnosis.completed`, `diagnosis.failed`), idempotence (`Idempotency-Key` + `processed_events`), gestion de l'incertitude (`ABSTAINED`) et résilience **Resilience4j** (Circuit Breaker, Retry, Rate Limiter)
+  - Docker Compose enrichi (PostgreSQL, MinIO `:9000/:9001`, RabbitMQ `:5672/:15672`, `disease-inference-worker`) + tests automatisés Java & Pytest
 - [ ] **Sprint 3 — Validation agronomique, alertes, notifications et application Flutter**
 - [ ] **Sprint 4 — Tests avancés, SonarQube, CI/CD complet, monitoring et déploiement**
 

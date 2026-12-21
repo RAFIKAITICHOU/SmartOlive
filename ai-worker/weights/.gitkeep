@@ -1,0 +1,2 @@
+# Place trained model weights here (e.g. yolo11n_olive.pt, convnext_tiny_olive.pth).
+# This directory is mounted read-only into /app/weights in docker-compose.yml.

@@ -16,6 +16,9 @@ import java.util.UUID;
 @Table(name = "diagnoses")
 public class Diagnosis {
 
+    public static final String PROVISIONAL_WARNING_TEXT =
+            "Résultat IA provisoire : ne remplace pas l'expertise d'un agronome et ne déclenche aucune alerte sans validation humaine.";
+
     @Id
     @Column(name = "id", nullable = false, updatable = false)
     private UUID id;
@@ -23,8 +26,20 @@ public class Diagnosis {
     @Column(name = "image_id", nullable = false)
     private UUID imageId;
 
+    @Column(name = "parcel_id")
+    private UUID parcelId;
+
     @Column(name = "owner_id", nullable = false)
     private UUID ownerId;
+
+    @Column(name = "object_key", length = 255)
+    private String objectKey;
+
+    @Column(name = "organ_type", length = 32)
+    private String organType;
+
+    @Column(name = "idempotency_key", length = 128)
+    private String idempotencyKey;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 32)
@@ -36,6 +51,9 @@ public class Diagnosis {
     @Column(name = "calibrated_confidence")
     private Double calibratedConfidence;
 
+    @Column(name = "calibrated", nullable = false)
+    private boolean calibrated;
+
     @Column(name = "detections_json", columnDefinition = "TEXT")
     private String detectionsJson;
 
@@ -45,8 +63,17 @@ public class Diagnosis {
     @Column(name = "correlation_id", length = 64)
     private String correlationId;
 
+    @Column(name = "abstention_reason", length = 500)
+    private String abstentionReason;
+
     @Column(name = "error_message", length = 500)
     private String errorMessage;
+
+    @Column(name = "inference_time_ms")
+    private Long inferenceTimeMs;
+
+    @Column(name = "provisional_warning", length = 500)
+    private String provisionalWarning;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -57,12 +84,25 @@ public class Diagnosis {
     protected Diagnosis() {
     }
 
-    public Diagnosis(UUID imageId, UUID ownerId, DiagnosisStatus status, String correlationId) {
+    public Diagnosis(
+            UUID imageId,
+            UUID parcelId,
+            UUID ownerId,
+            String objectKey,
+            String organType,
+            String idempotencyKey,
+            String correlationId
+    ) {
         this.id = UUID.randomUUID();
         this.imageId = imageId;
+        this.parcelId = parcelId;
         this.ownerId = ownerId;
-        this.status = status;
+        this.objectKey = objectKey;
+        this.organType = organType;
+        this.idempotencyKey = idempotencyKey;
+        this.status = DiagnosisStatus.PENDING;
         this.correlationId = correlationId;
+        this.provisionalWarning = PROVISIONAL_WARNING_TEXT;
     }
 
     @PrePersist
@@ -80,12 +120,87 @@ public class Diagnosis {
         this.updatedAt = Instant.now();
     }
 
+    public boolean isTerminal() {
+        return status == DiagnosisStatus.COMPLETED
+                || status == DiagnosisStatus.ABSTAINED
+                || status == DiagnosisStatus.CONFIRMED
+                || status == DiagnosisStatus.INVALID_IMAGE;
+    }
+
+    public void markProcessing() {
+        this.status = DiagnosisStatus.PROCESSING;
+        this.errorMessage = null;
+    }
+
+    public void markCompleted(
+            String primaryDisease,
+            Double calibratedConfidence,
+            boolean calibrated,
+            String detectionsJson,
+            String modelVersion,
+            Long inferenceTimeMs
+    ) {
+        this.status = DiagnosisStatus.COMPLETED;
+        this.primaryDisease = primaryDisease;
+        this.calibratedConfidence = calibratedConfidence;
+        this.calibrated = calibrated;
+        this.detectionsJson = detectionsJson;
+        this.modelVersion = modelVersion;
+        this.inferenceTimeMs = inferenceTimeMs;
+        this.abstentionReason = null;
+        this.errorMessage = null;
+        this.provisionalWarning = PROVISIONAL_WARNING_TEXT;
+    }
+
+    public void markAbstained(
+            String primaryDisease,
+            Double calibratedConfidence,
+            boolean calibrated,
+            String detectionsJson,
+            String modelVersion,
+            String abstentionReason,
+            Long inferenceTimeMs
+    ) {
+        this.status = DiagnosisStatus.ABSTAINED;
+        this.primaryDisease = primaryDisease;
+        this.calibratedConfidence = calibratedConfidence;
+        this.calibrated = calibrated;
+        this.detectionsJson = detectionsJson;
+        this.modelVersion = modelVersion;
+        this.abstentionReason = abstentionReason;
+        this.inferenceTimeMs = inferenceTimeMs;
+        this.errorMessage = null;
+        this.provisionalWarning = PROVISIONAL_WARNING_TEXT;
+    }
+
+    public void markFailed(String errorMessage, String modelVersion) {
+        this.status = DiagnosisStatus.FAILED;
+        this.errorMessage = errorMessage != null && errorMessage.length() > 500
+                ? errorMessage.substring(0, 500)
+                : errorMessage;
+        if (modelVersion != null && !modelVersion.isBlank()) {
+            this.modelVersion = modelVersion;
+        }
+    }
+
     public UUID getId() { return id; }
     public UUID getImageId() { return imageId; }
+    public UUID getParcelId() { return parcelId; }
     public UUID getOwnerId() { return ownerId; }
+    public String getObjectKey() { return objectKey; }
+    public String getOrganType() { return organType; }
+    public String getIdempotencyKey() { return idempotencyKey; }
     public DiagnosisStatus getStatus() { return status; }
     public String getPrimaryDisease() { return primaryDisease; }
     public Double getCalibratedConfidence() { return calibratedConfidence; }
+    public boolean isCalibrated() { return calibrated; }
+    public String getDetectionsJson() { return detectionsJson; }
     public String getModelVersion() { return modelVersion; }
+    public String getCorrelationId() { return correlationId; }
+    public String getAbstentionReason() { return abstentionReason; }
+    public String getErrorMessage() { return errorMessage; }
+    public Long getInferenceTimeMs() { return inferenceTimeMs; }
+    public String getProvisionalWarning() { return provisionalWarning; }
     public Instant getCreatedAt() { return createdAt; }
+    public Instant getUpdatedAt() { return updatedAt; }
 }

@@ -15,6 +15,20 @@ spring:
   flyway:
     enabled: true
     baseline-on-migrate: true
+  rabbitmq:
+    host: ${SPRING_RABBITMQ_HOST:localhost}
+    port: ${SPRING_RABBITMQ_PORT:5672}
+    username: ${SPRING_RABBITMQ_USERNAME:olive_mq}
+    password: ${SPRING_RABBITMQ_PASSWORD:olive_mq_secret_change_me}
+    listener:
+      simple:
+        default-requeue-rejected: false
+        prefetch: 4
+        retry:
+          enabled: true
+          max-attempts: 3
+          initial-interval: 1000ms
+          multiplier: 2.0
 
 eureka:
   client:
@@ -27,6 +41,47 @@ app:
   security:
     jwt:
       secret: ${JWT_SECRET:b2xpdmUtZGlzZWFzZS1wbGF0Zm9ybS1zdXBlci1zZWN1cmUtand0LXNlY3JldC1rZXktMjAyNi1vbHYy}
+  grpc:
+    worker-host: ${AI_WORKER_GRPC_HOST:localhost}
+    worker-port: ${AI_WORKER_GRPC_PORT:50051}
+    deadline-ms: ${AI_WORKER_GRPC_DEADLINE_MS:15000}
+  diagnosis:
+    abstention-threshold: ${DIAGNOSIS_ABSTENTION_THRESHOLD:0.45}
+  rabbitmq:
+    exchange: olive.events
+    dlx-exchange: olive.events.dlx
+    image-uploaded-queue: diagnosis.image.uploaded.queue
+    image-uploaded-dlq: diagnosis.image.uploaded.dlq
+    diagnosis-requested-queue: diagnosis.requested.queue
+    diagnosis-requested-dlq: diagnosis.requested.dlq
+    routing-keys:
+      image-uploaded: image.uploaded
+      diagnosis-requested: diagnosis.requested
+      diagnosis-completed: diagnosis.completed
+      diagnosis-failed: diagnosis.failed
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      aiWorkerGrpc:
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 30s
+        permitted-number-of-calls-in-half-open-state: 3
+  retry:
+    instances:
+      aiWorkerGrpc:
+        max-attempts: 3
+        wait-duration: 500ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+  ratelimiter:
+    instances:
+      diagnosisApi:
+        limit-for-period: 20
+        limit-refresh-period: 10s
+        timeout-duration: 0s
 
 springdoc:
   api-docs:
@@ -38,7 +93,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,circuitbreakers,metrics
   endpoint:
     health:
       show-details: when_authorized

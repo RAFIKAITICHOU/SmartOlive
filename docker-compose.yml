@@ -19,6 +19,79 @@ services:
     networks:
       - olive-net
 
+  minio:
+    image: minio/minio:latest
+    container_name: olive-minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-olive_minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-olive_minio_secret_change_me}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9000/minio/health/live || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - olive-net
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    container_name: olive-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:-olive_mq}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-olive_mq_secret_change_me}
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD-SHELL", "rabbitmq-diagnostics -q ping"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - olive-net
+
+  disease-inference-worker:
+    build:
+      context: .
+      dockerfile: ai-worker/Dockerfile
+    container_name: olive-ai-worker
+    environment:
+      AI_WORKER_GRPC_HOST: 0.0.0.0
+      AI_WORKER_GRPC_PORT: 50051
+      AI_WORKER_HTTP_PORT: 8000
+      AI_WORKER_MINIO_ENDPOINT: minio:9000
+      AI_WORKER_MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-olive_minio}
+      AI_WORKER_MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-olive_minio_secret_change_me}
+      AI_WORKER_MINIO_BUCKET: ${MINIO_BUCKET:-olive-plant-images}
+      AI_WORKER_MINIO_SECURE: "false"
+      AI_WORKER_INFERENCE_MODE: ${AI_WORKER_INFERENCE_MODE:-auto}
+      AI_WORKER_ABSTENTION_THRESHOLD: ${DIAGNOSIS_ABSTENTION_THRESHOLD:-0.45}
+      AI_WORKER_CALIBRATION_TEMPERATURE: ${AI_WORKER_CALIBRATION_TEMPERATURE:-1.15}
+    ports:
+      - "50051:50051"
+      - "8000:8000"
+    volumes:
+      - ./ai-worker/weights:/app/weights:ro
+    depends_on:
+      minio:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8000/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 5
+    networks:
+      - olive-net
+
   discovery-service:
     build:
       context: ./backend
@@ -89,6 +162,15 @@ services:
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-olive_admin}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-olive_secret_dev_change_me}
       JWT_SECRET: ${JWT_SECRET:-b2xpdmUtZGlzZWFzZS1wbGF0Zm9ybS1zdXBlci1zZWN1cmUtand0LXNlY3JldC1rZXktMjAyNi1vbHYy}
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-olive_minio}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-olive_minio_secret_change_me}
+      MINIO_BUCKET: ${MINIO_BUCKET:-olive-plant-images}
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-olive_mq}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-olive_mq_secret_change_me}
+      ANTIVIRUS_MODE: ${ANTIVIRUS_MODE:-heuristic}
     ports:
       - "8082:8082"
     depends_on:
@@ -96,13 +178,17 @@ services:
         condition: service_healthy
       discovery-service:
         condition: service_healthy
+      minio:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
     networks:
       - olive-net
 
   disease-diagnosis-service:
     build:
-      context: ./backend
-      dockerfile: disease-diagnosis-service/Dockerfile
+      context: .
+      dockerfile: backend/disease-diagnosis-service/Dockerfile
     container_name: olive-disease-diagnosis-service
     environment:
       EUREKA_URI: http://discovery-service:8761/eureka/
@@ -110,12 +196,24 @@ services:
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-olive_admin}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-olive_secret_dev_change_me}
       JWT_SECRET: ${JWT_SECRET:-b2xpdmUtZGlzZWFzZS1wbGF0Zm9ybS1zdXBlci1zZWN1cmUtand0LXNlY3JldC1rZXktMjAyNi1vbHYy}
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-olive_mq}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-olive_mq_secret_change_me}
+      AI_WORKER_GRPC_HOST: disease-inference-worker
+      AI_WORKER_GRPC_PORT: 50051
+      AI_WORKER_GRPC_DEADLINE_MS: ${AI_WORKER_GRPC_DEADLINE_MS:-15000}
+      DIAGNOSIS_ABSTENTION_THRESHOLD: ${DIAGNOSIS_ABSTENTION_THRESHOLD:-0.45}
     ports:
       - "8083:8083"
     depends_on:
       postgres:
         condition: service_healthy
       discovery-service:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      disease-inference-worker:
         condition: service_healthy
     networks:
       - olive-net
@@ -206,6 +304,8 @@ services:
 
 volumes:
   pgdata:
+  minio_data:
+  rabbitmq_data:
 
 networks:
   olive-net:

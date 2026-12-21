@@ -9,5 +9,5 @@ import java.util.UUID;
 
 @Repository
 public interface ParcelRepository extends JpaRepository<Parcel, UUID> {
-    List<Parcel> findByOwnerId(UUID ownerId);
+    List<Parcel> findByOwnerIdOrderByCreatedAtDesc(UUID ownerId);
 }

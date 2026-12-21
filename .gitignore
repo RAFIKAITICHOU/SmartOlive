@@ -33,6 +33,7 @@ __pycache__/
 .venv/
 venv/
 .pytest_cache/
+ai-worker/app/generated/*_pb2*.py
 
 # Flutter (Sprint 3)
 mobile/.dart_tool/

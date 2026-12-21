@@ -4,6 +4,10 @@ server:
 spring:
   application:
     name: plant-image-service
+  servlet:
+    multipart:
+      max-file-size: 15MB
+      max-request-size: 16MB
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/plant_image_db}
     username: ${SPRING_DATASOURCE_USERNAME:olive_admin}
@@ -15,6 +19,11 @@ spring:
   flyway:
     enabled: true
     baseline-on-migrate: true
+  rabbitmq:
+    host: ${SPRING_RABBITMQ_HOST:localhost}
+    port: ${SPRING_RABBITMQ_PORT:5672}
+    username: ${SPRING_RABBITMQ_USERNAME:olive_mq}
+    password: ${SPRING_RABBITMQ_PASSWORD:olive_mq_secret_change_me}
 
 eureka:
   client:
@@ -27,6 +36,29 @@ app:
   security:
     jwt:
       secret: ${JWT_SECRET:b2xpdmUtZGlzZWFzZS1wbGF0Zm9ybS1zdXBlci1zZWN1cmUtand0LXNlY3JldC1rZXktMjAyNi1vbHYy}
+  minio:
+    endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
+    access-key: ${MINIO_ACCESS_KEY:olive_minio}
+    secret-key: ${MINIO_SECRET_KEY:olive_minio_secret_change_me}
+    bucket: ${MINIO_BUCKET:olive-plant-images}
+  rabbitmq:
+    exchange: olive.events
+    image-uploaded-routing-key: image.uploaded
+  image:
+    quality:
+      max-size-bytes: 10485760
+      min-width: 224
+      min-height: 224
+      max-width: 8000
+      max-height: 8000
+      min-blur-variance: 35.0
+      min-brightness: 25.0
+      max-brightness: 235.0
+  antivirus:
+    mode: ${ANTIVIRUS_MODE:heuristic}
+    clamav-host: ${CLAMAV_HOST:clamav}
+    clamav-port: ${CLAMAV_PORT:3310}
+    timeout-ms: 5000
 
 springdoc:
   api-docs:

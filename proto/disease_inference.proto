@@ -3,12 +3,11 @@ syntax = "proto3";
 package olive.diagnosis.v1;
 
 option java_multiple_files = true;
-option java_package = "com.olive.diagnosis.grpc.v1";
+option java_package = "com.olive.platform.diagnosis.grpc.v1";
 option java_outer_classname = "DiseaseInferenceProto";
 
 // Synchronous inference contract between disease-diagnosis-service (Java)
 // and disease-inference-worker (Python / PyTorch / YOLO11).
-// Full integration implemented in Sprint 2.
 service DiseaseInference {
   rpc AnalyzeImage (ImageRequest) returns (DiagnosisResponse);
 }
@@ -22,15 +21,20 @@ message ImageRequest {
 
 message Detection {
   string disease = 1;          // peacock_spot, aculus, tuberculosis, psyllid, black_scale, anthracnose, olive_fly
-  float confidence = 2;
-  repeated float bounding_box = 3; // [x_min, y_min, x_max, y_max] normalized
+  float confidence = 2;        // Raw model confidence [0, 1]
+  float calibrated_confidence = 3; // Temperature-scaled calibrated probability [0, 1]
+  repeated float bounding_box = 4; // [x_min, y_min, x_max, y_max] normalized [0, 1]
 }
 
 message DiagnosisResponse {
   string image_id = 1;
   repeated Detection detections = 2;
-  string model_version = 3;
-  string status = 4;           // COMPLETED, ABSTAINED, FAILED
-  string error_message = 5;
-  int64 inference_time_ms = 6;
+  string primary_disease = 3;
+  float calibrated_confidence = 4;
+  string model_version = 5;
+  string status = 6;           // COMPLETED, ABSTAINED, FAILED
+  string abstention_reason = 7;
+  string error_message = 8;
+  int64 inference_time_ms = 9;
+  bool calibrated = 10;        // Explicit flag: true only if temperature scaling was applied
 }

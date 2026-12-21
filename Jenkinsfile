@@ -18,7 +18,7 @@ pipeline {
             }
         }
 
-        stage('Build & Compile Backend') {
+        stage('Build & Compile Backend (Java + Protobuf)') {
             steps {
                 dir('backend') {
                     sh 'mvn -B clean test-compile'
@@ -26,7 +26,7 @@ pipeline {
             }
         }
 
-        stage('Unit & Security Tests (JaCoCo)') {
+        stage('Backend Unit, Security & gRPC Contract Tests (JaCoCo)') {
             steps {
                 dir('backend') {
                     sh 'mvn -B test'
@@ -39,7 +39,15 @@ pipeline {
             }
         }
 
-        stage('Package Artifacts') {
+        stage('Python AI Worker Tests (Pytest)') {
+            steps {
+                dir('ai-worker') {
+                    sh 'python3 -m pytest -v'
+                }
+            }
+        }
+
+        stage('Package Backend Artifacts') {
             steps {
                 dir('backend') {
                     sh 'mvn -B package -DskipTests'
@@ -56,10 +64,10 @@ pipeline {
 
     post {
         success {
-            echo 'Sprint 1 CI pipeline succeeded: all 9 microservices compiled and passed tests.'
+            echo 'CI pipeline succeeded: backend microservices and Python AI worker compiled and passed tests.'
         }
         failure {
-            echo 'Sprint 1 CI pipeline failed: check Maven test logs or Docker configuration.'
+            echo 'CI pipeline failed: check Maven/Pytest logs or Docker configuration.'
         }
     }
 }
