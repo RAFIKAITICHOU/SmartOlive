@@ -1,0 +1,27 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  - job_name: 'spring-microservices'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets:
+          - 'discovery-service:8761'
+          - 'api-gateway:8080'
+          - 'auth-service:8081'
+          - 'plant-image-service:8082'
+          - 'disease-diagnosis-service:8083'
+          - 'agronomist-review-service:8084'
+          - 'plant-health-alert-service:8085'
+          - 'notification-service:8086'
+          - 'dataset-service:8087'
+
+  - job_name: 'disease-inference-worker'
+    metrics_path: '/metrics'
+    static_configs:
+      - targets: ['disease-inference-worker:8000']

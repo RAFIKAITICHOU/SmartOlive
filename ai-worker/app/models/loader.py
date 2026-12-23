@@ -51,7 +51,18 @@ class OliveDiseaseModelEngine:
         self._classifier_model = None
         self._backend_mode = "mock"
         self._model_version = "mock-yolo11n-dev-v1"
+        self._completed_count = 0
+        self._abstained_count = 0
+        self._total_inference_ms = 0
         self._load_models()
+
+    def get_metrics(self) -> dict[str, int]:
+        return {
+            "completed": self._completed_count,
+            "abstained": self._abstained_count,
+            "total_calls": self._completed_count + self._abstained_count,
+            "total_inference_ms": self._total_inference_ms,
+        }
 
     @property
     def backend_mode(self) -> str:
@@ -124,6 +135,11 @@ class OliveDiseaseModelEngine:
         )
 
         elapsed_ms = int((time.perf_counter() - started) * 1000)
+        self._total_inference_ms += elapsed_ms
+        if decision.status == "COMPLETED":
+            self._completed_count += 1
+        else:
+            self._abstained_count += 1
         return InferenceResult(
             image_id=image_id,
             detections=calibrated_detections,

@@ -93,6 +93,12 @@ def test_http_health_and_models_endpoints():
     assert models_resp.status_code == 200
     assert len(models_resp.json()["classes"]) == 7
 
+    engine.predict("img-metric", _make_textured_leaf_image(), "LEAF")
+    metrics_resp = client.get("/metrics")
+    assert metrics_resp.status_code == 200
+    assert 'ai_worker_inferences_total{status="COMPLETED"} 1' in metrics_resp.text
+    assert "ai_worker_up 1" in metrics_resp.text
+
 
 class _StubImageStore:
     def __init__(self, image: Image.Image) -> None:

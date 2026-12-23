@@ -25,7 +25,11 @@ Plateforme distribuée basée sur une architecture **microservices (Java 21 / Sp
   - `plant-health-alert-service` : création d'alertes **exclusivement après confirmation humaine (`RG03`)**, priorité `gravité × surface × confiance`, accusé de réception
   - `notification-service` : notifications applicatives événementielles idempotentes (`diagnosis.completed`, `alert.created`, `review.rejected`)
   - Application mobile **Flutter** (`mobile/`) en Clean Architecture + Riverpod + Dio (JWT & auto-refresh) + Secure Storage + Image Picker, couvrant les 3 profils (Agriculteur, Agronome, Administrateur)
-- [ ] **Sprint 4 — Tests avancés, SonarQube, CI/CD complet, monitoring et déploiement**
+- [x] **Sprint 4 — Tests avancés, SonarQube, CI/CD complet, monitoring et déploiement**
+  - Observabilité **Micrometer + Prometheus + Grafana** (métriques HTTP/JVM + métriques métier `olive_diagnoses_total`, `ai_worker_inferences_total`, dashboard pré-provisionné) et **SonarQube** (`docker-compose.observability.yml`, `sonar-project.properties`)
+  - Pipeline **Jenkinsfile** complet : build, tests parallèles (Maven/JaCoCo, Pytest, Flutter), SonarQube Quality Gate, Trivy security scan, déploiement staging + smoke/E2E + rollback automatique (`infrastructure/scripts/deploy-and-rollback.sh`), release APK Android
+  - Suites de tests API (**Postman**), charge (**JMeter** 20 VU), sécurité (**Trivy/audit**) et **End-to-End** (`tests/e2e/run_e2e_smoke_and_security.sh`)
+  - Documentation finale (`docs/installation-and-deployment.md`, `docs/user-guide.md`, `docs/final-report-summary.md`) et APK Android Release (`mobile/build/app/outputs/flutter-apk/app-release.apk`)
 
 ## Architecture du dépôt
 

@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: 'Olive Platform Dashboards'
+    orgId: 1
+    folder: 'OLV-2'
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    options:
+      path: /var/lib/grafana/dashboards

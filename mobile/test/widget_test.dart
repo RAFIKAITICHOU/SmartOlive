@@ -4,8 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:olive_disease_mobile/core/network/dio_client.dart';
 import 'package:olive_disease_mobile/core/security/token_storage.dart';
 import 'package:olive_disease_mobile/core/theme/app_theme.dart';
+import 'package:olive_disease_mobile/features/alerts/data/alert_repository.dart';
 import 'package:olive_disease_mobile/features/authentication/domain/user_model.dart';
 import 'package:olive_disease_mobile/features/authentication/presentation/login_screen.dart';
+import 'package:olive_disease_mobile/features/authentication/presentation/register_screen.dart';
 import 'package:olive_disease_mobile/features/diagnosis/domain/diagnosis_model.dart';
 
 class _InMemoryTokenStorage implements TokenStorage {
@@ -87,5 +89,41 @@ void main() {
     });
     expect(abstained.isAbstained, isTrue);
     expect(abstained.isConfirmed, isFalse);
+  });
+
+  testWidgets('RegisterScreen validates farmer registration form fields', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [tokenStorageProvider.overrideWithValue(_InMemoryTokenStorage())],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: const RegisterScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Inscription Agriculteur'), findsOneWidget);
+    await tester.tap(find.text('Créer mon compte'));
+    await tester.pump();
+
+    expect(find.text('Nom requis (min. 2 caractères)'), findsOneWidget);
+    expect(find.text('Email invalide'), findsOneWidget);
+    expect(find.text('Minimum 8 caractères'), findsOneWidget);
+  });
+
+  test('AlertModel parses confirmed phytosanitary alert payload', () {
+    final alert = AlertModel.fromJson({
+      'id': 'a1',
+      'diagnosisId': 'd1',
+      'disease': 'peacock_spot',
+      'priorityScore': 0.65,
+      'priorityLevel': 'CRITICAL',
+      'status': 'ACTIVE',
+      'agronomistComment': 'Traitement recommandé',
+    });
+    expect(alert.priorityLevel, 'CRITICAL');
+    expect(alert.status, 'ACTIVE');
+    expect(alert.disease, 'peacock_spot');
   });
 }

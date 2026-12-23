@@ -1,0 +1,78 @@
+# Guide d'Installation, Déploiement, Observabilité et Rollback (OLV-2)
+
+## 1. Prérequis
+- **Java 21** & **Apache Maven 3.9+**
+- **Docker 24+** & **Docker Compose v2+**
+- **Python 3.11+** (pour les tests locaux du worker IA)
+- **Flutter SDK 3.24+** & **Android SDK** (pour l'application mobile / APK)
+
+## 2. Configuration des variables d'environnement
+
+```bash
+cp .env.example .env
+# Éditez .env pour définir vos secrets (JWT_SECRET, POSTGRES_PASSWORD, MINIO_*, RABBITMQ_*)
+```
+
+> **Sécurité (`ENF02`) :** Le fichier `.env` est ignoré par Git et ne doit jamais être committé.
+
+## 3. Compilation et tests complets
+
+```bash
+# Backend Java (9 microservices + génération Protobuf + rapports JaCoCo)
+cd backend && mvn clean package && cd ..
+
+# Worker IA Python (génération stubs gRPC + Pytest)
+bash ai-worker/scripts/generate_proto.sh
+PYTHONPATH=ai-worker pytest -v ai-worker/tests
+
+# Application Mobile Flutter
+cd mobile && flutter pub get && flutter test && cd ..
+```
+
+## 4. Démarrage de la plateforme Docker
+
+### 4.1. Stack applicative (13 conteneurs)
+```bash
+docker compose up -d --build
+docker compose ps
+```
+
+### 4.2. Stack complète avec Observabilité & SonarQube (16 conteneurs)
+```bash
+docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d
+```
+
+| Interface | URL | Identifiants par défaut (dev) |
+| :--- | :--- | :--- |
+| API Gateway & Swagger agrégé | `http://localhost:8080/swagger-ui.html` | Bearer JWT (`/api/auth/login`) |
+| Eureka Service Discovery | `http://localhost:8761` | — |
+| MinIO Console | `http://localhost:9001` | `olive_minio` / `olive_minio_secret_change_me` |
+| RabbitMQ Management UI | `http://localhost:15672` | `olive_mq` / `olive_mq_secret_change_me` |
+| AI Worker Health & Metrics | `http://localhost:8000/health` · `/metrics` | — |
+| Prometheus | `http://localhost:9090` | — |
+| Grafana (Dashboard OLV-2) | `http://localhost:3000` | `admin` / `OliveGrafana2026!` |
+| SonarQube | `http://localhost:9002` | `admin` / `admin` (à changer au 1er login) |
+
+## 5. Activation des poids Deep Learning entraînés
+Déposez vos poids entraînés (ex. `yolo11n_olive.pt`) dans `ai-worker/weights/`. Ce répertoire est monté en lecture seule sur `/app/weights` dans le conteneur `olive-ai-worker`, qui bascule automatiquement du mode déterministe de développement au moteur Ultralytics YOLO11.
+
+## 6. Déploiement staging & Rollback automatique
+
+```bash
+# Déploiement + contrôle de santé API Gateway
+bash infrastructure/scripts/deploy-and-rollback.sh deploy v1.0.0
+
+# Validation End-to-End automatisée (R01-R06)
+bash tests/e2e/run_e2e_smoke_and_security.sh http://localhost:8080
+
+# En cas d'échec : rollback automatique vers la dernière version stable
+bash infrastructure/scripts/deploy-and-rollback.sh rollback
+```
+
+## 7. Génération de l'APK Android Release
+
+```bash
+cd mobile
+flutter build apk --release
+# APK produit : mobile/build/app/outputs/flutter-apk/app-release.apk
+```

@@ -3,22 +3,28 @@ pipeline {
 
     options {
         timestamps()
-        buildDiscarder(logRotator(numToKeepStr: '15'))
+        buildDiscarder(logRotator(numToKeepStr: '20'))
         disableConcurrentBuilds()
+        timeout(time: 45, unit: 'MINUTES')
     }
 
     environment {
-        MAVEN_OPTS = '-Xmx1024m'
+        MAVEN_OPTS = '-Xmx1536m'
+        IMAGE_TAG = "${env.BRANCH_NAME.replaceAll('[^a-zA-Z0-9._-]', '-')}-${env.BUILD_NUMBER}"
+        DOCKER_REGISTRY = "${env.DOCKER_REGISTRY ?: 'local'}"
+        SONAR_ENABLED = "${env.SONAR_ENABLED ?: 'true'}"
+        TRIVY_ENABLED = "${env.TRIVY_ENABLED ?: 'true'}"
+        DEPLOY_STAGING = "${env.DEPLOY_STAGING ?: 'false'}"
     }
 
     stages {
-        stage('Checkout') {
+        stage('1. Checkout') {
             steps {
                 checkout scm
             }
         }
 
-        stage('Build & Compile Backend (Java + Protobuf)') {
+        stage('2. Build & Compile (Java + Protobuf)') {
             steps {
                 dir('backend') {
                     sh 'mvn -B clean test-compile'
@@ -26,48 +32,155 @@ pipeline {
             }
         }
 
-        stage('Backend Unit, Security & gRPC Contract Tests (JaCoCo)') {
+        stage('3. Automated Testing & JaCoCo Coverage') {
+            parallel {
+                stage('Backend JUnit 5, Mockito & gRPC Contract Tests') {
+                    steps {
+                        dir('backend') {
+                            sh 'mvn -B test'
+                        }
+                    }
+                    post {
+                        always {
+                            junit allowEmptyResults: false, testResults: 'backend/**/target/surefire-reports/*.xml'
+                        }
+                    }
+                }
+                stage('Python AI Worker Tests (Pytest)') {
+                    steps {
+                        dir('ai-worker') {
+                            sh '''
+                                bash scripts/generate_proto.sh
+                                PYTHONPATH=. python3 -m pytest -v --junitxml=pytest-report.xml tests
+                            '''
+                        }
+                    }
+                    post {
+                        always {
+                            junit allowEmptyResults: true, testResults: 'ai-worker/pytest-report.xml'
+                        }
+                    }
+                }
+                stage('Flutter Mobile Unit & Widget Tests') {
+                    steps {
+                        dir('mobile') {
+                            sh '''
+                                if command -v flutter >/dev/null 2>&1; then
+                                    flutter pub get
+                                    flutter test
+                                else
+                                    echo "Flutter SDK not installed on this Jenkins agent; skipping mobile tests"
+                                fi
+                            '''
+                        }
+                    }
+                }
+            }
+        }
+
+        stage('4. SonarQube Analysis & Quality Gate') {
+            when {
+                expression { env.SONAR_ENABLED == 'true' }
+            }
             steps {
                 dir('backend') {
-                    sh 'mvn -B test'
+                    withSonarQubeEnv('SonarQube') {
+                        sh '''
+                            mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
+                                -Dsonar.projectKey=olive-disease-platform \
+                                -Dsonar.projectVersion=${IMAGE_TAG}
+                        '''
+                    }
                 }
-            }
-            post {
-                always {
-                    junit allowEmptyResults: false, testResults: 'backend/**/target/surefire-reports/*.xml'
-                }
-            }
-        }
-
-        stage('Python AI Worker Tests (Pytest)') {
-            steps {
-                dir('ai-worker') {
-                    sh 'python3 -m pytest -v'
+                timeout(time: 10, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: true
                 }
             }
         }
 
-        stage('Package Backend Artifacts') {
+        stage('5. Package Backend & Build Docker Images') {
             steps {
                 dir('backend') {
                     sh 'mvn -B package -DskipTests'
                 }
+                sh 'docker compose config -q'
+                sh 'docker compose build'
             }
         }
 
-        stage('Docker Compose Config Validation') {
+        stage('6. Container & Filesystem Security Scan (Trivy)') {
+            when {
+                expression { env.TRIVY_ENABLED == 'true' }
+            }
             steps {
-                sh 'docker compose config -q'
+                sh 'bash tests/security/run_security_audit.sh --ci'
+            }
+        }
+
+        stage('7. Publish Versioned Images to Registry') {
+            when {
+                expression { env.DOCKER_REGISTRY != 'local' }
+            }
+            steps {
+                withCredentials([usernamePassword(
+                    credentialsId: 'docker-registry-creds',
+                    usernameVariable: 'REG_USER',
+                    passwordVariable: 'REG_PASS'
+                )]) {
+                    sh '''
+                        echo "$REG_PASS" | docker login "$DOCKER_REGISTRY" -u "$REG_USER" --password-stdin
+                        for svc in discovery-service api-gateway auth-service plant-image-service disease-diagnosis-service agronomist-review-service plant-health-alert-service notification-service dataset-service disease-inference-worker; do
+                            docker tag "app-${svc}:latest" "${DOCKER_REGISTRY}/olive-${svc}:${IMAGE_TAG}"
+                            docker push "${DOCKER_REGISTRY}/olive-${svc}:${IMAGE_TAG}"
+                        done
+                    '''
+                }
+            }
+        }
+
+        stage('8. Deploy Staging & Smoke / E2E Tests (with Rollback)') {
+            when {
+                expression { env.DEPLOY_STAGING == 'true' }
+            }
+            steps {
+                sh '''
+                    bash infrastructure/scripts/deploy-and-rollback.sh deploy "${IMAGE_TAG}"
+                    if ! bash tests/e2e/run_e2e_smoke_and_security.sh http://localhost:8080; then
+                        echo "Smoke & E2E tests FAILED -> initiating automatic rollback!"
+                        bash infrastructure/scripts/deploy-and-rollback.sh rollback
+                        exit 1
+                    fi
+                '''
+            }
+        }
+
+        stage('9. Release Approval & Android APK Build') {
+            when {
+                branch 'main'
+            }
+            steps {
+                input message: "Approuver la mise en production de la version ${IMAGE_TAG} ?", ok: 'Valider Release'
+                dir('mobile') {
+                    sh '''
+                        if command -v flutter >/dev/null 2>&1; then
+                            flutter build apk --release
+                        fi
+                    '''
+                }
+                archiveArtifacts artifacts: 'mobile/build/app/outputs/flutter-apk/app-release.apk', allowEmptyArchive: true
             }
         }
     }
 
     post {
         success {
-            echo 'CI pipeline succeeded: backend microservices and Python AI worker compiled and passed tests.'
+            echo "Pipeline CI/CD OLV-2 réussi pour ${IMAGE_TAG}."
         }
         failure {
-            echo 'CI pipeline failed: check Maven/Pytest logs or Docker configuration.'
+            echo "Pipeline CI/CD OLV-2 en échec pour ${IMAGE_TAG}. Consultez les rapports JUnit, SonarQube ou Trivy."
+        }
+        always {
+            archiveArtifacts artifacts: 'backend/**/target/site/jacoco/jacoco.xml', allowEmptyArchive: true
         }
     }
 }

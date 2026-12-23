@@ -1,0 +1,159 @@
+{
+  "info": {
+    "name": "Olive Disease Platform (OLV-2) — E2E API Collection",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Collection REST complète via API Gateway (:8080) couvrant R01 à R06."
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "adminToken", "value": "" },
+    { "key": "farmerToken", "value": "" },
+    { "key": "agronomistToken", "value": "" },
+    { "key": "parcelId", "value": "" },
+    { "key": "imageId", "value": "" },
+    { "key": "diagnosisId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Auth — Admin Login",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"admin@olive-platform.ma\",\n  \"password\": \"Admin@2026!\"\n}"
+        }
+      }
+    },
+    {
+      "name": "2. Auth — Provision Agronomist (Admin)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+        ],
+        "url": "{{baseUrl}}/api/auth/admin/users",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"fullName\": \"Dr. Salma Bennani\",\n  \"email\": \"salma.agro@olive-platform.ma\",\n  \"password\": \"AgroPass2026!\",\n  \"role\": \"ROLE_AGRONOMIST\"\n}"
+        }
+      }
+    },
+    {
+      "name": "3. Auth — Register Farmer",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "{{baseUrl}}/api/auth/register",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"fullName\": \"Hassan El Idrissi\",\n  \"email\": \"hassan.farmer@olive-platform.ma\",\n  \"password\": \"FarmerPass2026!\"\n}"
+        }
+      }
+    },
+    {
+      "name": "4. Parcels — Create Parcel (Farmer)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{farmerToken}}" }
+        ],
+        "url": "{{baseUrl}}/api/parcels",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Parcelle Haouz Nord\",\n  \"region\": \"Marrakech-Safi\",\n  \"oliveVariety\": \"Picholine Marocaine\",\n  \"areaHectares\": 3.5\n}"
+        }
+      }
+    },
+    {
+      "name": "5. Plant Images — Upload Photo (Multipart)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{farmerToken}}" }],
+        "url": "{{baseUrl}}/api/plant-images",
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            { "key": "parcelId", "value": "{{parcelId}}", "type": "text" },
+            { "key": "organType", "value": "LEAF", "type": "text" },
+            { "key": "file", "type": "file", "src": "" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "6. Diagnosis — Request Async AI Analysis (202)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{farmerToken}}" },
+          { "key": "Idempotency-Key", "value": "postman-{{imageId}}" }
+        ],
+        "url": "{{baseUrl}}/api/disease-diagnoses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"imageId\": \"{{imageId}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "7. Diagnosis — Get Diagnosis Result",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{farmerToken}}" }],
+        "url": "{{baseUrl}}/api/disease-diagnoses/{{diagnosisId}}"
+      }
+    },
+    {
+      "name": "8. Agronomist — Pending Validation Queue",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{agronomistToken}}" }],
+        "url": "{{baseUrl}}/api/agronomist-reviews/queue"
+      }
+    },
+    {
+      "name": "9. Agronomist — Submit Decision (CONFIRMED / CORRECTED / REJECTED)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{agronomistToken}}" }
+        ],
+        "url": "{{baseUrl}}/api/agronomist-reviews/{{diagnosisId}}/decision",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"decision\": \"CONFIRMED\",\n  \"severityLevel\": \"HIGH\",\n  \"affectedAreaPct\": 40.0,\n  \"comment\": \"Symptômes confirmés, traitement cuprique préventif conseillé.\"\n}"
+        }
+      }
+    },
+    {
+      "name": "10. Alerts — List Confirmed Alerts (Farmer)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{farmerToken}}" }],
+        "url": "{{baseUrl}}/api/alerts"
+      }
+    },
+    {
+      "name": "11. Notifications — List User Notifications",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{farmerToken}}" }],
+        "url": "{{baseUrl}}/api/notifications"
+      }
+    },
+    {
+      "name": "12. Dataset — Export Curated CSV (Agronomist/Admin)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{agronomistToken}}" }],
+        "url": "{{baseUrl}}/api/dataset/export"
+      }
+    }
+  ]
+}

@@ -10,14 +10,17 @@ import com.olive.platform.diagnosis.mapper.DiagnosisMapper;
 import com.olive.platform.diagnosis.repository.DiagnosisRepository;
 import com.olive.platform.diagnosis.repository.KnownImageRepository;
 import com.olive.platform.diagnosis.repository.ProcessedEventRepository;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Locale;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 
 @Service
 public class DiagnosisOrchestratorService {
@@ -31,6 +34,7 @@ public class DiagnosisOrchestratorService {
     private final DiagnosisEventPublisher eventPublisher;
     private final DiagnosisMapper diagnosisMapper;
     private final double abstentionThreshold;
+    private final MeterRegistry meterRegistry;
 
     public DiagnosisOrchestratorService(
             DiagnosisRepository diagnosisRepository,
@@ -39,7 +43,22 @@ public class DiagnosisOrchestratorService {
             InferenceWorkerGateway inferenceWorkerGateway,
             DiagnosisEventPublisher eventPublisher,
             DiagnosisMapper diagnosisMapper,
-            @Value("${app.diagnosis.abstention-threshold:0.45}") double abstentionThreshold
+            double abstentionThreshold
+    ) {
+        this(diagnosisRepository, knownImageRepository, processedEventRepository,
+                inferenceWorkerGateway, eventPublisher, diagnosisMapper, abstentionThreshold, null);
+    }
+
+    @Autowired
+    public DiagnosisOrchestratorService(
+            DiagnosisRepository diagnosisRepository,
+            KnownImageRepository knownImageRepository,
+            ProcessedEventRepository processedEventRepository,
+            InferenceWorkerGateway inferenceWorkerGateway,
+            DiagnosisEventPublisher eventPublisher,
+            DiagnosisMapper diagnosisMapper,
+            @Value("${app.diagnosis.abstention-threshold:0.45}") double abstentionThreshold,
+            MeterRegistry meterRegistry
     ) {
         this.diagnosisRepository = diagnosisRepository;
         this.knownImageRepository = knownImageRepository;
@@ -48,6 +67,7 @@ public class DiagnosisOrchestratorService {
         this.eventPublisher = eventPublisher;
         this.diagnosisMapper = diagnosisMapper;
         this.abstentionThreshold = abstentionThreshold;
+        this.meterRegistry = meterRegistry;
     }
 
     @Transactional
@@ -125,6 +145,7 @@ public class DiagnosisOrchestratorService {
                 );
                 diagnosisRepository.save(diagnosis);
                 processedEventRepository.save(new ProcessedEvent(event.eventId(), "diagnosis.requested"));
+                recordMetrics("FAILED", outcome.inferenceTimeMs());
                 eventPublisher.publishDiagnosisFailed(diagnosis);
                 return;
             }
@@ -165,13 +186,26 @@ public class DiagnosisOrchestratorService {
 
             diagnosisRepository.save(diagnosis);
             processedEventRepository.save(new ProcessedEvent(event.eventId(), "diagnosis.requested"));
+            recordMetrics(diagnosis.getStatus().name(), outcome.inferenceTimeMs());
             eventPublisher.publishDiagnosisCompleted(diagnosis);
         } catch (Exception ex) {
             log.error("Unexpected error while processing diagnosisId={}: {}", diagnosis.getId(), ex.getMessage());
             diagnosis.markFailed("Diagnosis orchestration error: " + ex.getMessage(), null);
             diagnosisRepository.save(diagnosis);
             processedEventRepository.save(new ProcessedEvent(event.eventId(), "diagnosis.requested"));
+            recordMetrics("FAILED", 0L);
             eventPublisher.publishDiagnosisFailed(diagnosis);
+        }
+    }
+
+    private void recordMetrics(String status, long inferenceTimeMs) {
+        if (meterRegistry == null) {
+            return;
+        }
+        meterRegistry.counter("olive_diagnoses_total", "status", status).increment();
+        if (inferenceTimeMs > 0) {
+            meterRegistry.timer("olive_diagnosis_inference_duration")
+                    .record(inferenceTimeMs, TimeUnit.MILLISECONDS);
         }
     }
 
