@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../core/errors/api_exception.dart';
 import '../../../core/network/dio_client.dart';
@@ -46,13 +47,15 @@ class PlantImageRepository {
   }
 
   Future<PlantImageModel> uploadImage({
-    required String filePath,
+    required XFile file,
     required String parcelId,
     required String organType,
   }) async {
     try {
+      final bytes = await file.readAsBytes();
+      final filename = file.name.isNotEmpty ? file.name : 'olive_photo.jpg';
       final formData = FormData.fromMap({
-        'file': await MultipartFile.fromFile(filePath),
+        'file': MultipartFile.fromBytes(bytes, filename: filename),
         'parcelId': parcelId,
         'organType': organType,
       });

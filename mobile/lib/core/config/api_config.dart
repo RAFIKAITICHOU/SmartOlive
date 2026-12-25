@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/foundation.dart';
 
 class ApiConfig {
@@ -9,7 +7,7 @@ class ApiConfig {
     if (_envBaseUrl.isNotEmpty) {
       return _envBaseUrl;
     }
-    if (!kIsWeb && Platform.isAndroid) {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       // Android Emulator maps host machine localhost to 10.0.2.2
       return 'http://10.0.2.2:8080';
     }

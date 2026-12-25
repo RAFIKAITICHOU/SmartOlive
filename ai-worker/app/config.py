@@ -6,6 +6,11 @@ class Settings(BaseSettings):
 
     grpc_host: str = "0.0.0.0"
     grpc_port: int = 50051
+    grpc_max_message_bytes: int = 4_194_304
+    grpc_service_token: str = ""
+    grpc_tls_cert_path: str = ""
+    grpc_tls_key_path: str = ""
+    grpc_tls_ca_path: str = ""
     http_host: str = "0.0.0.0"
     http_port: int = 8000
 

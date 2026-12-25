@@ -4,6 +4,7 @@ import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
@@ -30,20 +31,46 @@ public class JwtAuthenticationGlobalFilter implements GlobalFilter, Ordered {
     private static final String BEARER_PREFIX = "Bearer ";
     private static final String CORRELATION_HEADER = "X-Correlation-Id";
 
+    private static final List<String> UNTRUSTED_IDENTITY_HEADERS = List.of(
+            "X-Auth-User-Id",
+            "X-Auth-User-Email",
+            "X-Auth-User-Role"
+    );
+
+    private static final List<String> BLOCKED_INTERNAL_PATHS = List.of(
+            "/internal/",
+            "/actuator/gateway",
+            "/actuator/env",
+            "/actuator/beans",
+            "/actuator/heapdump",
+            "/actuator/configprops"
+    );
+
     private static final List<String> PUBLIC_PATHS = List.of(
             "/api/auth/login",
             "/api/auth/register",
             "/api/auth/refresh",
             "/actuator/health",
+            "/actuator/prometheus",
             "/swagger-ui",
             "/v3/api-docs",
             "/webjars"
     );
 
     private final JwtTokenValidator jwtTokenValidator;
+    private final long maxRequestBytes;
 
     public JwtAuthenticationGlobalFilter(JwtTokenValidator jwtTokenValidator) {
+        this(jwtTokenValidator, 10_485_760L);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public JwtAuthenticationGlobalFilter(
+            JwtTokenValidator jwtTokenValidator,
+            @Value("${app.gateway.max-request-bytes:10485760}") long maxRequestBytes
+    ) {
         this.jwtTokenValidator = jwtTokenValidator;
+        this.maxRequestBytes = maxRequestBytes;
     }
 
     @Override
@@ -52,16 +79,39 @@ public class JwtAuthenticationGlobalFilter implements GlobalFilter, Ordered {
         String path = request.getURI().getPath();
         String correlationId = resolveCorrelationId(request);
 
+        applySecurityHeaders(exchange.getResponse(), correlationId);
+
+        // Block internal-only routes from external access (OWASP API9 / A01)
+        if (isBlockedInternalPath(path)) {
+            log.warn("Blocked internal route access path={} correlationId={}", path, correlationId);
+            return writeError(exchange, HttpStatus.FORBIDDEN, "INTERNAL_ROUTE_FORBIDDEN",
+                    "Access to internal route is forbidden", path, correlationId);
+        }
+
+        // Enforce max payload size (10 MB default) before forwarding (TC13)
+        long contentLength = request.getHeaders().getContentLength();
+        if (contentLength > maxRequestBytes) {
+            log.warn("Rejected oversized request contentLength={} max={} path={} correlationId={}",
+                    contentLength, maxRequestBytes, path, correlationId);
+            return writeError(exchange, HttpStatus.PAYLOAD_TOO_LARGE, "PAYLOAD_TOO_LARGE",
+                    "Request payload exceeds maximum allowed size of " + maxRequestBytes + " bytes",
+                    path, correlationId);
+        }
+
+        // Always strip untrusted client-supplied identity headers
+        ServerHttpRequest sanitizedRequest = request.mutate()
+                .headers(headers -> UNTRUSTED_IDENTITY_HEADERS.forEach(headers::remove))
+                .header(CORRELATION_HEADER, correlationId)
+                .build();
+
         if (HttpMethod.OPTIONS.equals(request.getMethod()) || isPublicPath(path)) {
-            ServerHttpRequest mutated = request.mutate()
-                    .header(CORRELATION_HEADER, correlationId)
-                    .build();
-            return chain.filter(exchange.mutate().request(mutated).build());
+            return chain.filter(exchange.mutate().request(sanitizedRequest).build());
         }
 
         String authHeader = request.getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
         if (authHeader == null || !authHeader.startsWith(BEARER_PREFIX)) {
-            return writeUnauthorized(exchange, "Missing or malformed Authorization Bearer token", path);
+            return writeError(exchange, HttpStatus.UNAUTHORIZED, "UNAUTHORIZED",
+                    "Missing or malformed Authorization Bearer token", path, correlationId);
         }
 
         String token = authHeader.substring(BEARER_PREFIX.length()).trim();
@@ -71,8 +121,7 @@ public class JwtAuthenticationGlobalFilter implements GlobalFilter, Ordered {
             String email = claims.get("email", String.class);
             String role = claims.get("role", String.class);
 
-            ServerHttpRequest mutatedRequest = request.mutate()
-                    .header(CORRELATION_HEADER, correlationId)
+            ServerHttpRequest mutatedRequest = sanitizedRequest.mutate()
                     .header("X-Auth-User-Id", userId != null ? userId : "")
                     .header("X-Auth-User-Email", email != null ? email : "")
                     .header("X-Auth-User-Role", role != null ? role : "")
@@ -81,8 +130,21 @@ public class JwtAuthenticationGlobalFilter implements GlobalFilter, Ordered {
             return chain.filter(exchange.mutate().request(mutatedRequest).build());
         } catch (JwtException | IllegalArgumentException ex) {
             log.warn("Rejected JWT at gateway for path={} correlationId={}: {}", path, correlationId, ex.getMessage());
-            return writeUnauthorized(exchange, "Invalid or expired access token", path);
+            return writeError(exchange, HttpStatus.UNAUTHORIZED, "INVALID_TOKEN",
+                    "Invalid or expired access token", path, correlationId);
         }
+    }
+
+    private void applySecurityHeaders(ServerHttpResponse response, String correlationId) {
+        HttpHeaders headers = response.getHeaders();
+        headers.set(CORRELATION_HEADER, correlationId);
+        headers.set("X-Content-Type-Options", "nosniff");
+        headers.set("X-Frame-Options", "DENY");
+        headers.set("Referrer-Policy", "no-referrer");
+    }
+
+    private boolean isBlockedInternalPath(String path) {
+        return BLOCKED_INTERNAL_PATHS.stream().anyMatch(path::startsWith);
     }
 
     private boolean isPublicPath(String path) {
@@ -91,16 +153,23 @@ public class JwtAuthenticationGlobalFilter implements GlobalFilter, Ordered {
 
     private String resolveCorrelationId(ServerHttpRequest request) {
         String existing = request.getHeaders().getFirst(CORRELATION_HEADER);
-        return (existing != null && !existing.isBlank()) ? existing : UUID.randomUUID().toString();
+        return (existing != null && !existing.isBlank()) ? existing.trim() : UUID.randomUUID().toString();
     }
 
-    private Mono<Void> writeUnauthorized(ServerWebExchange exchange, String message, String path) {
+    private Mono<Void> writeError(
+            ServerWebExchange exchange,
+            HttpStatus status,
+            String code,
+            String message,
+            String path,
+            String correlationId
+    ) {
         ServerHttpResponse response = exchange.getResponse();
-        response.setStatusCode(HttpStatus.UNAUTHORIZED);
+        response.setStatusCode(status);
         response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
         String body = """
-                {"timestamp":"%s","status":401,"error":"Unauthorized","message":"%s","path":"%s"}
-                """.formatted(Instant.now(), message, path);
+                {"timestamp":"%s","status":%d,"code":"%s","error":"%s","message":"%s","path":"%s","correlationId":"%s"}
+                """.formatted(Instant.now(), status.value(), code, status.getReasonPhrase(), message, path, correlationId);
         DataBuffer buffer = response.bufferFactory().wrap(body.getBytes(StandardCharsets.UTF_8));
         return response.writeWith(Mono.just(buffer));
     }

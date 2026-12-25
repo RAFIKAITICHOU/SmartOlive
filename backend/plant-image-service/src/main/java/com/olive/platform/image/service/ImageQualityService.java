@@ -7,10 +7,15 @@ import com.olive.platform.image.entity.ImageQualityStatus;
 import org.springframework.stereotype.Service;
 
 import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
+import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 
@@ -49,6 +54,24 @@ public class ImageQualityService {
         if (detectedMime == null) {
             return invalid("application/octet-stream", null, null, null, null,
                     avStatus, "Unsupported or spoofed image format (only JPEG and PNG are accepted)");
+        }
+
+        // Pre-decode header dimension check to prevent image decompression bombs (OWASP API4 / CWE-409)
+        int[] headerDims = readImageHeaderDimensions(content);
+        if (headerDims == null) {
+            return invalid(detectedMime, null, null, null, null,
+                    avStatus, "Corrupted or unreadable image header");
+        }
+        int headerW = headerDims[0];
+        int headerH = headerDims[1];
+        long totalPixels = (long) headerW * (long) headerH;
+        if (headerW > properties.getMaxWidth()
+                || headerH > properties.getMaxHeight()
+                || totalPixels > properties.getMaxPixels()) {
+            return invalid(detectedMime, headerW, headerH, null, null, avStatus,
+                    "Image dimensions exceed safe limits (%dx%d, %d pixels; max %dx%d / %d pixels)"
+                            .formatted(headerW, headerH, totalPixels,
+                                    properties.getMaxWidth(), properties.getMaxHeight(), properties.getMaxPixels()));
         }
 
         BufferedImage image;
@@ -116,6 +139,64 @@ public class ImageQualityService {
                 round2(score),
                 null
         );
+    }
+
+    /**
+     * Re-encodes a validated image into a clean RGB JPEG/PNG buffer, stripping all EXIF, GPS,
+     * XMP, ICC metadata and trailing polyglot payloads (OWASP File Upload Cheat Sheet).
+     */
+    public byte[] stripMetadataAndSanitize(byte[] originalBytes, String mimeType) {
+        try {
+            BufferedImage source = ImageIO.read(new ByteArrayInputStream(originalBytes));
+            if (source == null) {
+                throw new IllegalArgumentException("Cannot sanitize undecodable image");
+            }
+            BufferedImage cleanRgb = new BufferedImage(
+                    source.getWidth(),
+                    source.getHeight(),
+                    BufferedImage.TYPE_INT_RGB
+            );
+            Graphics2D g = cleanRgb.createGraphics();
+            try {
+                g.drawImage(source, 0, 0, null);
+            } finally {
+                g.dispose();
+            }
+            String format = "image/png".equalsIgnoreCase(mimeType) ? "png" : "jpg";
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            if (!ImageIO.write(cleanRgb, format, baos)) {
+                throw new IllegalStateException("Failed to re-encode sanitized image as " + format);
+            }
+            return baos.toByteArray();
+        } catch (IOException ex) {
+            throw new IllegalArgumentException("Failed to sanitize image payload: " + ex.getMessage(), ex);
+        }
+    }
+
+    private int[] readImageHeaderDimensions(byte[] content) {
+        try (ImageInputStream iis = ImageIO.createImageInputStream(new ByteArrayInputStream(content))) {
+            if (iis == null) {
+                return null;
+            }
+            Iterator<ImageReader> readers = ImageIO.getImageReaders(iis);
+            if (!readers.hasNext()) {
+                return null;
+            }
+            ImageReader reader = readers.next();
+            try {
+                reader.setInput(iis, true, true);
+                int width = reader.getWidth(0);
+                int height = reader.getHeight(0);
+                if (width <= 0 || height <= 0) {
+                    return null;
+                }
+                return new int[]{width, height};
+            } finally {
+                reader.dispose();
+            }
+        } catch (Exception ex) {
+            return null;
+        }
     }
 
     public String detectRealMimeType(byte[] data) {

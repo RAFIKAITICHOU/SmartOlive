@@ -65,8 +65,11 @@ public class PlantImageService {
                 ? "parcels/%s/%s.%s".formatted(parcel.getId(), imageId, extension)
                 : "rejected/%s/%s".formatted(parcel.getId(), imageId);
 
+        byte[] storedBytes = fileBytes;
         if (report.isValid()) {
-            objectStorageService.upload(objectKey, fileBytes, report.detectedMimeType());
+            // Strip EXIF/GPS/XMP metadata and re-encode cleanly before storing in private MinIO bucket
+            storedBytes = imageQualityService.stripMetadataAndSanitize(fileBytes, report.detectedMimeType());
+            objectStorageService.upload(objectKey, storedBytes, report.detectedMimeType());
         }
 
         PlantImage entity = new PlantImage(
@@ -76,7 +79,7 @@ public class PlantImageService {
                 organType,
                 objectKey,
                 report.detectedMimeType(),
-                fileBytes != null ? fileBytes.length : 0L,
+                storedBytes != null ? storedBytes.length : 0L,
                 report.width(),
                 report.height(),
                 report.blurScore(),

@@ -1,5 +1,6 @@
 package com.olive.platform.diagnosis.entity;
 
+import com.olive.platform.diagnosis.exception.InvalidDiagnosisStateException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -128,6 +129,10 @@ public class Diagnosis {
     }
 
     public void markProcessing() {
+        if (this.status != DiagnosisStatus.PENDING && this.status != DiagnosisStatus.FAILED) {
+            throw new InvalidDiagnosisStateException(
+                    "Cannot transition diagnosis from " + this.status + " to PROCESSING");
+        }
         this.status = DiagnosisStatus.PROCESSING;
         this.errorMessage = null;
     }
@@ -140,6 +145,10 @@ public class Diagnosis {
             String modelVersion,
             Long inferenceTimeMs
     ) {
+        if (this.status != DiagnosisStatus.PROCESSING) {
+            throw new InvalidDiagnosisStateException(
+                    "Cannot transition diagnosis from " + this.status + " to COMPLETED");
+        }
         this.status = DiagnosisStatus.COMPLETED;
         this.primaryDisease = primaryDisease;
         this.calibratedConfidence = calibratedConfidence;
@@ -161,6 +170,10 @@ public class Diagnosis {
             String abstentionReason,
             Long inferenceTimeMs
     ) {
+        if (this.status != DiagnosisStatus.PROCESSING) {
+            throw new InvalidDiagnosisStateException(
+                    "Cannot transition diagnosis from " + this.status + " to ABSTAINED");
+        }
         this.status = DiagnosisStatus.ABSTAINED;
         this.primaryDisease = primaryDisease;
         this.calibratedConfidence = calibratedConfidence;
@@ -174,6 +187,10 @@ public class Diagnosis {
     }
 
     public void markFailed(String errorMessage, String modelVersion) {
+        if (this.status == DiagnosisStatus.CONFIRMED) {
+            throw new InvalidDiagnosisStateException(
+                    "Cannot transition already CONFIRMED diagnosis to FAILED");
+        }
         this.status = DiagnosisStatus.FAILED;
         this.errorMessage = errorMessage != null && errorMessage.length() > 500
                 ? errorMessage.substring(0, 500)
@@ -184,6 +201,11 @@ public class Diagnosis {
     }
 
     public void markConfirmed(String validatedDisease) {
+        if (this.status != DiagnosisStatus.COMPLETED && this.status != DiagnosisStatus.ABSTAINED) {
+            throw new InvalidDiagnosisStateException(
+                    "Cannot confirm diagnosis from state " + this.status
+                            + " (must be COMPLETED or ABSTAINED)");
+        }
         this.status = DiagnosisStatus.CONFIRMED;
         if (validatedDisease != null && !validatedDisease.isBlank()) {
             this.primaryDisease = validatedDisease;

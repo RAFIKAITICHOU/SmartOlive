@@ -18,9 +18,11 @@ public class GrpcClientConfig {
     @Bean
     public ManagedChannel aiWorkerChannel(
             @Value("${app.grpc.worker-host:localhost}") String host,
-            @Value("${app.grpc.worker-port:50051}") int port
+            @Value("${app.grpc.worker-port:50051}") int port,
+            @Value("${app.grpc.max-inbound-message-bytes:4194304}") int maxInboundMessageBytes
     ) {
         this.channel = ManagedChannelBuilder.forAddress(host, port)
+                .maxInboundMessageSize(maxInboundMessageBytes)
                 .usePlaintext()
                 .build();
         return this.channel;

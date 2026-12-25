@@ -4,6 +4,9 @@ server:
 spring:
   application:
     name: plant-image-service
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
   servlet:
     multipart:
       max-file-size: 15MB

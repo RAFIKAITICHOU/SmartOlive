@@ -4,6 +4,9 @@ server:
 spring:
   application:
     name: auth-service
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/auth_db}
     username: ${SPRING_DATASOURCE_USERNAME:olive_admin}
@@ -28,6 +31,9 @@ eureka:
 
 app:
   security:
+    login:
+      max-failed-attempts: ${APP_LOGIN_MAX_ATTEMPTS:5}
+      lock-duration-seconds: ${APP_LOGIN_LOCK_SECONDS:900}
     jwt:
       secret: ${JWT_SECRET:b2xpdmUtZGlzZWFzZS1wbGF0Zm9ybS1zdXBlci1zZWN1cmUtand0LXNlY3JldC1rZXktMjAyNi1vbHYy}
       access-expiration-ms: ${JWT_ACCESS_EXPIRATION_MS:900000}

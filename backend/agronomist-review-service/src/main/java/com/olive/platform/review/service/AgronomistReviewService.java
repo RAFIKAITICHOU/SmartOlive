@@ -35,6 +35,16 @@ public class AgronomistReviewService {
 
     private static final Logger log = LoggerFactory.getLogger(AgronomistReviewService.class);
     private static final Set<String> ALLOWED_SEVERITIES = Set.of("LOW", "MEDIUM", "HIGH", "CRITICAL");
+    private static final Set<String> ALLOWED_DISEASE_CLASSES = Set.of(
+            "peacock_spot",
+            "aculus",
+            "tuberculosis",
+            "psyllid",
+            "black_scale",
+            "anthracnose",
+            "olive_fly",
+            "healthy"
+    );
 
     private final AgronomistReviewRepository reviewRepository;
     private final ReviewQueueItemRepository queueRepository;
@@ -138,9 +148,15 @@ public class AgronomistReviewService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Diagnosis not found in validation queue: " + diagnosisId));
 
-        if (request.decision() == ReviewDecision.CORRECTED
-                && (request.correctedDisease() == null || request.correctedDisease().isBlank())) {
-            throw new IllegalArgumentException("correctedDisease is required when decision is CORRECTED");
+        if (request.decision() == ReviewDecision.CORRECTED) {
+            if (request.correctedDisease() == null || request.correctedDisease().isBlank()) {
+                throw new IllegalArgumentException("correctedDisease is required when decision is CORRECTED");
+            }
+            String normalizedDisease = request.correctedDisease().trim().toLowerCase();
+            if (!ALLOWED_DISEASE_CLASSES.contains(normalizedDisease)) {
+                throw new IllegalArgumentException(
+                        "correctedDisease must be one of: " + String.join(", ", ALLOWED_DISEASE_CLASSES));
+            }
         }
 
         String normalizedSeverity = null;

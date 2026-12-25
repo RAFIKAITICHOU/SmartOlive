@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,6 +24,7 @@ class _CapturePhotoScreenState extends ConsumerState<CapturePhotoScreen> {
   String? _selectedParcelId;
   String _organType = 'LEAF';
   XFile? _pickedFile;
+  Uint8List? _pickedBytes;
   bool _loadingParcels = true;
   bool _uploading = false;
   PlantImageModel? _lastUpload;
@@ -109,8 +110,10 @@ class _CapturePhotoScreenState extends ConsumerState<CapturePhotoScreen> {
   Future<void> _pickImage(ImageSource source) async {
     final picked = await _picker.pickImage(source: source, imageQuality: 92);
     if (picked != null) {
+      final bytes = await picked.readAsBytes();
       setState(() {
         _pickedFile = picked;
+        _pickedBytes = bytes;
         _lastUpload = null;
         _statusMessage = null;
         _error = null;
@@ -128,7 +131,7 @@ class _CapturePhotoScreenState extends ConsumerState<CapturePhotoScreen> {
 
     try {
       final uploaded = await ref.read(plantImageRepositoryProvider).uploadImage(
-            filePath: _pickedFile!.path,
+            file: _pickedFile!,
             parcelId: _selectedParcelId!,
             organType: _organType,
           );
@@ -252,12 +255,12 @@ class _CapturePhotoScreenState extends ConsumerState<CapturePhotoScreen> {
                       ),
                     ],
                   ),
-                  if (_pickedFile != null) ...[
+                  if (_pickedBytes != null) ...[
                     const SizedBox(height: 14),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(12),
-                      child: Image.file(
-                        File(_pickedFile!.path),
+                      child: Image.memory(
+                        _pickedBytes!,
                         height: 220,
                         fit: BoxFit.cover,
                       ),

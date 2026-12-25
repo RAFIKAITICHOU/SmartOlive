@@ -36,6 +36,7 @@ venv/
 ai-worker/app/generated/*_pb2*.py
 
 # Flutter (Sprint 3)
+build/
 mobile/.dart_tool/
 mobile/build/
 mobile/.flutter-plugins*

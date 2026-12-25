@@ -8,11 +8,13 @@ import com.olive.platform.image.service.PlantImageService;
 import com.olive.platform.image.service.PlantImageSummaryService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.constraints.PastOrPresent;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -27,6 +29,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+@Validated
 @RestController
 @RequestMapping("/api/plant-images")
 @Tag(name = "Plant Image Service", description = "Image upload, quality control, antivirus scan and private MinIO storage (EF03-EF05)")
@@ -57,7 +60,7 @@ public class PlantImageController {
             @RequestParam("file") MultipartFile file,
             @RequestParam("parcelId") UUID parcelId,
             @RequestParam(value = "organType", defaultValue = "LEAF") OrganType organType,
-            @RequestParam(value = "capturedAt", required = false) Instant capturedAt,
+            @RequestParam(value = "capturedAt", required = false) @PastOrPresent(message = "capturedAt cannot be in the future") Instant capturedAt,
             @RequestHeader(value = "X-Correlation-Id", required = false) String correlationId,
             @AuthenticationPrincipal AuthenticatedPrincipal principal
     ) throws IOException {

@@ -13,10 +13,12 @@ import com.olive.platform.auth.exception.EmailAlreadyExistsException;
 import com.olive.platform.auth.exception.InvalidCredentialsException;
 import com.olive.platform.auth.exception.InvalidTokenException;
 import com.olive.platform.auth.exception.ResourceNotFoundException;
+import com.olive.platform.auth.exception.TooManyRequestsException;
 import com.olive.platform.auth.mapper.UserMapper;
 import com.olive.platform.auth.repository.RefreshTokenRepository;
 import com.olive.platform.auth.repository.UserRepository;
 import com.olive.platform.auth.security.JwtService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,6 +38,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final UserMapper userMapper;
+    private final LoginAttemptService loginAttemptService;
 
     public AuthService(
             UserRepository userRepository,
@@ -44,11 +47,25 @@ public class AuthService {
             JwtService jwtService,
             UserMapper userMapper
     ) {
+        this(userRepository, refreshTokenRepository, passwordEncoder, jwtService, userMapper,
+                new LoginAttemptService(5, 900));
+    }
+
+    @Autowired
+    public AuthService(
+            UserRepository userRepository,
+            RefreshTokenRepository refreshTokenRepository,
+            PasswordEncoder passwordEncoder,
+            JwtService jwtService,
+            UserMapper userMapper,
+            LoginAttemptService loginAttemptService
+    ) {
         this.userRepository = userRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.userMapper = userMapper;
+        this.loginAttemptService = loginAttemptService;
     }
 
     @Transactional
@@ -73,16 +90,22 @@ public class AuthService {
     @Transactional
     public AuthResponse login(LoginRequest request) {
         String normalizedEmail = request.email().trim().toLowerCase();
-        User user = userRepository.findByEmailIgnoreCase(normalizedEmail)
-                .orElseThrow(InvalidCredentialsException::new);
+        if (loginAttemptService.isBlocked(normalizedEmail)) {
+            throw new TooManyRequestsException("Too many failed login attempts. Account temporarily locked.");
+        }
 
-        if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+        User user = userRepository.findByEmailIgnoreCase(normalizedEmail)
+                .orElse(null);
+
+        if (user == null || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+            loginAttemptService.recordFailure(normalizedEmail);
             throw new InvalidCredentialsException();
         }
         if (!user.isEnabled()) {
             throw new AccountDisabledException();
         }
 
+        loginAttemptService.recordSuccess(normalizedEmail);
         return issueTokenPair(user);
     }
 

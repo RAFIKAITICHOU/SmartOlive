@@ -90,6 +90,20 @@ public class DatasetSampleService {
     }
 
     private String csvSafe(String value) {
-        return value == null ? "" : value.replace(",", " ");
+        if (value == null) {
+            return "";
+        }
+        String sanitized = value.replace("\r", " ").replace("\n", " ").trim();
+        // OWASP CWE-1236: neutralize spreadsheet formula injection characters
+        if (!sanitized.isEmpty()) {
+            char first = sanitized.charAt(0);
+            if (first == '=' || first == '+' || first == '-' || first == '@' || first == '\t') {
+                sanitized = "'" + sanitized;
+            }
+        }
+        if (sanitized.contains(",") || sanitized.contains("\"")) {
+            return "\"" + sanitized.replace("\"", "\"\"") + "\"";
+        }
+        return sanitized;
     }
 }
