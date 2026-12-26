@@ -14,14 +14,13 @@ RUN apt-get update \
     && addgroup --system worker \
     && adduser --system --ingroup worker worker
 
-COPY ai-worker/requirements.txt ./requirements.txt
-RUN --mount=type=cache,target=/root/.cache/pip pip install --default-timeout=120 --retries=5 -r requirements.txt
-
-# Deep Learning runtime (CPU build of PyTorch, much smaller than the CUDA one)
-COPY ai-worker/requirements-ml.txt ./requirements-ml.txt
+# Exact versions + SHA-256 hashes of requirements.txt and requirements-ml.txt
+# (CPU build of PyTorch, much smaller than the CUDA one)
+COPY ai-worker/requirements.lock ./requirements.lock
 RUN --mount=type=cache,target=/root/.cache/pip pip install --default-timeout=300 --retries=5 \
-        --index-url https://download.pytorch.org/whl/cpu torch torchvision \
-    && pip install --default-timeout=300 --retries=5 -r requirements-ml.txt
+        --require-hashes --only-binary :all: \
+        --extra-index-url https://download.pytorch.org/whl/cpu \
+        -r requirements.lock
 
 COPY proto/ ./proto/
 COPY ai-worker/app/ ./app/
