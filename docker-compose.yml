@@ -70,7 +70,7 @@ services:
       AI_WORKER_MINIO_SECURE: "false"
       AI_WORKER_INFERENCE_MODE: ${AI_WORKER_INFERENCE_MODE:-auto}
       AI_WORKER_ABSTENTION_THRESHOLD: ${DIAGNOSIS_ABSTENTION_THRESHOLD:-0.45}
-      AI_WORKER_CALIBRATION_TEMPERATURE: ${AI_WORKER_CALIBRATION_TEMPERATURE:-1.15}
+      AI_WORKER_CALIBRATION_TEMPERATURE: ${AI_WORKER_CALIBRATION_TEMPERATURE:-1.0}
     ports:
       - "50051:50051"
       - "8000:8000"
@@ -83,7 +83,7 @@ services:
       test: ["CMD-SHELL", "curl -fsS http://localhost:8000/health || exit 1"]
       interval: 15s
       timeout: 5s
-      start_period: 20s
+      start_period: 60s
       retries: 5
     networks:
       - olive-net

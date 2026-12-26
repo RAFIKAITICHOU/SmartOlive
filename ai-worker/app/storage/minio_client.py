@@ -10,7 +10,7 @@ import re
 from typing import Protocol
 
 from minio import Minio
-from PIL import Image
+from PIL import Image, ImageOps
 
 # Only internal relative object keys created by plant-image-service are accepted
 VALID_OBJECT_KEY_PATTERN = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9/_\-.]{2,254}$")
@@ -57,4 +57,5 @@ class MinioImageStore:
         finally:
             response.close()
             response.release_conn()
-        return Image.open(io.BytesIO(raw)).convert("RGB")
+        # Phone photos store their rotation in EXIF: apply it before inference
+        return ImageOps.exif_transpose(Image.open(io.BytesIO(raw))).convert("RGB")
