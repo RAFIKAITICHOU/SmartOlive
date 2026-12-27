@@ -142,7 +142,7 @@ services:
       APP_ADMIN_EMAIL: ${APP_ADMIN_EMAIL:-admin@olive-platform.ma}
       APP_ADMIN_PASSWORD: ${APP_ADMIN_PASSWORD:-Admin@2026!}
     ports:
-      - "8081:8081"
+      - "${AUTH_SERVICE_HOST_PORT:-8081}:8081"
     depends_on:
       postgres:
         condition: service_healthy

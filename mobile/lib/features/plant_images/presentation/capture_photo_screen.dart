@@ -145,8 +145,7 @@ class _CapturePhotoScreenState extends ConsumerState<CapturePhotoScreen> {
         return;
       }
 
-      // Brief wait for RabbitMQ image.uploaded read-model propagation then request diagnosis
-      await Future.delayed(const Duration(milliseconds: 600));
+      // DiagnosisRepository retries briefly while RabbitMQ registers the uploaded image.
       final diag = await ref.read(diagnosisRepositoryProvider).requestDiagnosis(uploaded.id);
       setState(() {
         _statusMessage =
