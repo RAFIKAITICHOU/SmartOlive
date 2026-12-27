@@ -10,11 +10,12 @@ pipeline {
 
     environment {
         MAVEN_OPTS = '-Xmx1536m'
-        IMAGE_TAG = "${env.BRANCH_NAME.replaceAll('[^a-zA-Z0-9._-]', '-')}-${env.BUILD_NUMBER}"
+        IMAGE_TAG = "${(env.BRANCH_NAME ?: env.GIT_BRANCH ?: 'manual').replaceAll('[^a-zA-Z0-9._-]', '-')}-${env.BUILD_NUMBER ?: '0'}"
         DOCKER_REGISTRY = "${env.DOCKER_REGISTRY ?: 'local'}"
         SONAR_ENABLED = "${env.SONAR_ENABLED ?: 'true'}"
         TRIVY_ENABLED = "${env.TRIVY_ENABLED ?: 'true'}"
         DEPLOY_STAGING = "${env.DEPLOY_STAGING ?: 'false'}"
+        BUILD_DOCKER_IMAGES = "${env.BUILD_DOCKER_IMAGES ?: 'false'}"
     }
 
     stages {
@@ -50,8 +51,12 @@ pipeline {
                     steps {
                         dir('ai-worker') {
                             sh '''
+                                python3 -m venv .venv
+                                . .venv/bin/activate
+                                python -m pip install --upgrade pip
+                                python -m pip install -r requirements.txt
                                 bash scripts/generate_proto.sh
-                                PYTHONPATH=. python3 -m pytest -v --junitxml=pytest-report.xml tests
+                                PYTHONPATH=. python -m pytest -v --junitxml=pytest-report.xml tests
                             '''
                         }
                     }
@@ -99,6 +104,9 @@ pipeline {
         }
 
         stage('5. Package Backend & Build Docker Images') {
+            when {
+                expression { env.BUILD_DOCKER_IMAGES == 'true' }
+            }
             steps {
                 dir('backend') {
                     sh 'mvn -B package -DskipTests'
@@ -130,7 +138,12 @@ pipeline {
                     sh '''
                         echo "$REG_PASS" | docker login "$DOCKER_REGISTRY" -u "$REG_USER" --password-stdin
                         for svc in discovery-service api-gateway auth-service plant-image-service disease-diagnosis-service agronomist-review-service plant-health-alert-service notification-service dataset-service disease-inference-worker; do
-                            docker tag "app-${svc}:latest" "${DOCKER_REGISTRY}/olive-${svc}:${IMAGE_TAG}"
+                            image_id="app-${svc}:latest"
+                            if ! docker image inspect "$image_id" >/dev/null 2>&1; then
+                                echo "No image found for Compose service: $svc"
+                                exit 1
+                            fi
+                            docker tag "$image_id" "${DOCKER_REGISTRY}/olive-${svc}:${IMAGE_TAG}"
                             docker push "${DOCKER_REGISTRY}/olive-${svc}:${IMAGE_TAG}"
                         done
                     '''
