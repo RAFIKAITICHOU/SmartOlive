@@ -1,3 +1,18 @@
+def publishGitHubCommitStatus(String status, String message) {
+    try {
+        step([
+            $class: 'GitHubCommitStatusSetter',
+            reposSource: [$class: 'ManuallyEnteredRepositorySource', url: 'https://github.com/RAFIKAITICHOU/SmartOlive'],
+            contextSource: [$class: 'ManuallyEnteredCommitContextSource', context: 'jenkins/SmartOlive-CI'],
+            statusResultSource: [
+                $class: 'ConditionalStatusResultSource',
+                results: [[$class: 'AnyBuildResult', state: status, message: message]]
+            ]
+        ])
+    } catch (err) {
+        echo "GitHub commit status was not published: ${err.getMessage()}"
+    }
+}
 pipeline {
     agent any
 
@@ -22,6 +37,9 @@ pipeline {
         stage('1. Checkout') {
             steps {
                 checkout scm
+                script {
+                    publishGitHubCommitStatus('PENDING', 'Jenkins pipeline is running')
+                }
             }
         }
 
@@ -187,9 +205,14 @@ pipeline {
 
     post {
         success {
+            publishGitHubCommitStatus('SUCCESS', 'Jenkins pipeline passed')
             echo "Pipeline CI/CD OLV-2 réussi pour ${IMAGE_TAG}."
         }
+        aborted {
+            publishGitHubCommitStatus('ERROR', 'Jenkins pipeline was aborted')
+        }
         failure {
+            publishGitHubCommitStatus('FAILURE', 'Jenkins pipeline failed')
             echo "Pipeline CI/CD OLV-2 en échec pour ${IMAGE_TAG}. Consultez les rapports JUnit, SonarQube ou Trivy."
         }
         always {
