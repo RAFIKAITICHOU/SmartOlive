@@ -1,4 +1,9 @@
-# SmartOlive
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/logo-dark.svg">
+    <img src="./assets/logo.svg" alt="SmartOlive" width="360">
+  </picture>
+</h1>
 
 *Olive disease diagnosis from a photo, checked by an agronomist.*
 
