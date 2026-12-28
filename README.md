@@ -333,7 +333,7 @@ Grafana is then on port 3000, Prometheus on port 9090 and SonarQube on port 9002
 ## Contributors
 
 - Rafik Ait Ichou ([RAFIKAITICHOU](https://github.com/RAFIKAITICHOU))
-- Hatim Koubri
+- Hatim Koubri ([hatim-koubri](https://github.com/hatim-koubri))
 - Rayan Layhi ([LayhiRayan](https://github.com/LayhiRayan))
 
 ## Contact
