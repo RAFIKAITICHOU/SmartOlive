@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import threading
 import time
 from dataclasses import dataclass
 from typing import List
@@ -48,6 +49,8 @@ class OliveDiseaseModelEngine:
     def __init__(self, cfg: Settings) -> None:
         self._cfg = cfg
         self._yolo_model = None
+        # Ultralytics predictors are not thread-safe and gRPC uses several workers
+        self._yolo_lock = threading.Lock()
         self._classifier_model = None
         self._backend_mode = "mock"
         self._model_version = "mock-yolo11n-dev-v1"
@@ -85,6 +88,10 @@ class OliveDiseaseModelEngine:
 
                 logger.info("Loading YOLO11 weights once from %s", self._cfg.yolo_weights_path)
                 self._yolo_model = YOLO(self._cfg.yolo_weights_path)
+                # Warm-up so that the first gRPC call does not pay the initialisation cost
+                self._yolo_model.predict(
+                    source=Image.new("RGB", (64, 64)), imgsz=self._cfg.yolo_imgsz, verbose=False
+                )
                 self._backend_mode = "yolo11"
                 self._model_version = f"yolo11n-olive-{self._cfg.yolo_imgsz}px-v1.0"
                 return
@@ -154,12 +161,13 @@ class OliveDiseaseModelEngine:
 
     def _predict_yolo(self, image: Image.Image) -> list[tuple[str, float, list[float]]]:  # pragma: no cover
         width, height = image.size
-        results = self._yolo_model.predict(
-            source=image,
-            imgsz=self._cfg.yolo_imgsz,
-            conf=self._cfg.yolo_conf_threshold,
-            verbose=False,
-        )
+        with self._yolo_lock:
+            results = self._yolo_model.predict(
+                source=image,
+                imgsz=self._cfg.yolo_imgsz,
+                conf=self._cfg.yolo_conf_threshold,
+                verbose=False,
+            )
         detections: list[tuple[str, float, list[float]]] = []
         if not results:
             return detections

@@ -15,16 +15,30 @@ class DiagnosisRepository {
   DiagnosisRepository(this._dio);
 
   Future<DiagnosisModel> requestDiagnosis(String imageId) async {
-    try {
-      final resp = await _dio.post(
-        '/api/disease-diagnoses',
-        data: {'imageId': imageId},
-        options: Options(headers: {'Idempotency-Key': 'diag-$imageId'}),
-      );
-      return DiagnosisModel.fromJson(resp.data as Map<String, dynamic>);
-    } on DioException catch (e) {
-      throw ApiException.fromDioError(e);
+    const retryDelays = [
+      Duration(milliseconds: 300),
+      Duration(milliseconds: 600),
+      Duration(milliseconds: 1000),
+      Duration(milliseconds: 1500),
+      Duration(milliseconds: 2200),
+    ];
+
+    for (var attempt = 0; attempt <= retryDelays.length; attempt++) {
+      try {
+        final resp = await _dio.post(
+          '/api/disease-diagnoses',
+          data: {'imageId': imageId},
+          options: Options(headers: {'Idempotency-Key': 'diag-$imageId'}),
+        );
+        return DiagnosisModel.fromJson(resp.data as Map<String, dynamic>);
+      } on DioException catch (e) {
+        final canRetry = e.response?.statusCode == 404 && attempt < retryDelays.length;
+        if (!canRetry) throw ApiException.fromDioError(e);
+        await Future.delayed(retryDelays[attempt]);
+      }
     }
+
+    throw const ApiException('Impossible de lancer le diagnostic. Veuillez réessayer.');
   }
 
   Future<List<DiagnosisModel>> listDiagnoses() async {

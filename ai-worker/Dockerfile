@@ -2,18 +2,25 @@ FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PYTHONPATH=/app
+    PYTHONPATH=/app \
+    YOLO_CONFIG_DIR=/tmp/ultralytics \
+    MPLCONFIGDIR=/tmp/matplotlib
 
 WORKDIR /app
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl \
+    && apt-get install -y --no-install-recommends curl libgl1 libglib2.0-0 \
     && rm -rf /var/lib/apt/lists/* \
     && addgroup --system worker \
     && adduser --system --ingroup worker worker
 
-COPY ai-worker/requirements.txt ./requirements.txt
-RUN --mount=type=cache,target=/root/.cache/pip pip install --default-timeout=120 --retries=5 -r requirements.txt
+# Exact versions + SHA-256 hashes of requirements.txt and requirements-ml.txt
+# (CPU build of PyTorch, much smaller than the CUDA one)
+COPY ai-worker/requirements.lock ./requirements.lock
+RUN --mount=type=cache,target=/root/.cache/pip pip install --default-timeout=300 --retries=5 \
+        --require-hashes --only-binary :all: \
+        --extra-index-url https://download.pytorch.org/whl/cpu \
+        -r requirements.lock
 
 COPY proto/ ./proto/
 COPY ai-worker/app/ ./app/

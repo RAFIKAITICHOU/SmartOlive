@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     yolo_conf_threshold: float = 0.25
 
     # Calibration & abstention settings (EF08)
-    calibration_temperature: float = 1.15
+    calibration_temperature: float = 1.0
     calibration_validated: bool = False
     abstention_threshold: float = 0.45
 

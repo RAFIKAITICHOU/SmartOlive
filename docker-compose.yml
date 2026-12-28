@@ -55,6 +55,7 @@ services:
       - olive-net
 
   disease-inference-worker:
+    image: app-disease-inference-worker:latest
     build:
       context: .
       dockerfile: ai-worker/Dockerfile
@@ -70,7 +71,7 @@ services:
       AI_WORKER_MINIO_SECURE: "false"
       AI_WORKER_INFERENCE_MODE: ${AI_WORKER_INFERENCE_MODE:-auto}
       AI_WORKER_ABSTENTION_THRESHOLD: ${DIAGNOSIS_ABSTENTION_THRESHOLD:-0.45}
-      AI_WORKER_CALIBRATION_TEMPERATURE: ${AI_WORKER_CALIBRATION_TEMPERATURE:-1.15}
+      AI_WORKER_CALIBRATION_TEMPERATURE: ${AI_WORKER_CALIBRATION_TEMPERATURE:-1.0}
     ports:
       - "50051:50051"
       - "8000:8000"
@@ -83,12 +84,13 @@ services:
       test: ["CMD-SHELL", "curl -fsS http://localhost:8000/health || exit 1"]
       interval: 15s
       timeout: 5s
-      start_period: 20s
+      start_period: 60s
       retries: 5
     networks:
       - olive-net
 
   discovery-service:
+    image: app-discovery-service:latest
     build:
       context: ./backend
       dockerfile: discovery-service/Dockerfile
@@ -107,6 +109,7 @@ services:
       - olive-net
 
   api-gateway:
+    image: app-api-gateway:latest
     build:
       context: ./backend
       dockerfile: api-gateway/Dockerfile
@@ -123,6 +126,7 @@ services:
       - olive-net
 
   auth-service:
+    image: app-auth-service:latest
     build:
       context: ./backend
       dockerfile: auth-service/Dockerfile
@@ -138,7 +142,7 @@ services:
       APP_ADMIN_EMAIL: ${APP_ADMIN_EMAIL:-admin@olive-platform.ma}
       APP_ADMIN_PASSWORD: ${APP_ADMIN_PASSWORD:-Admin@2026!}
     ports:
-      - "8081:8081"
+      - "${AUTH_SERVICE_HOST_PORT:-8081}:8081"
     depends_on:
       postgres:
         condition: service_healthy
@@ -148,6 +152,7 @@ services:
       - olive-net
 
   plant-image-service:
+    image: app-plant-image-service:latest
     build:
       context: ./backend
       dockerfile: plant-image-service/Dockerfile
@@ -182,6 +187,7 @@ services:
       - olive-net
 
   disease-diagnosis-service:
+    image: app-disease-diagnosis-service:latest
     build:
       context: .
       dockerfile: backend/disease-diagnosis-service/Dockerfile
@@ -215,6 +221,7 @@ services:
       - olive-net
 
   agronomist-review-service:
+    image: app-agronomist-review-service:latest
     build:
       context: ./backend
       dockerfile: agronomist-review-service/Dockerfile
@@ -242,6 +249,7 @@ services:
       - olive-net
 
   plant-health-alert-service:
+    image: app-plant-health-alert-service:latest
     build:
       context: ./backend
       dockerfile: plant-health-alert-service/Dockerfile
@@ -269,6 +277,7 @@ services:
       - olive-net
 
   notification-service:
+    image: app-notification-service:latest
     build:
       context: ./backend
       dockerfile: notification-service/Dockerfile
@@ -296,6 +305,7 @@ services:
       - olive-net
 
   dataset-service:
+    image: app-dataset-service:latest
     build:
       context: ./backend
       dockerfile: dataset-service/Dockerfile
