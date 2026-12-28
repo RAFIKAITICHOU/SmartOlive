@@ -1,101 +1,350 @@
-# Platforme Intelligente de Diagnostic Précoce des Maladies de l'Olivier (OLV-2)
+# SmartOlive
 
-Plateforme distribuée basée sur une architecture **microservices (Java 21 / Spring Boot 3.4 / Spring Cloud)**, le **Deep Learning (YOLO11n, ConvNeXt-Tiny, ResNet18, ByteTrack)**, une application mobile **Flutter** et une démarche **DevOps (Docker, Jenkins, SonarQube, Prometheus/Grafana)**.
+*Olive disease diagnosis from a photo, checked by an agronomist.*
 
-## Avancement par Sprint
+## Overview
 
-- [x] **Sprint 1 — Analyse, conception, architecture et sécurité**
-  - Cahier des charges, Product Backlog et diagrammes UML (`docs/`)
-  - Structure du dépôt GitHub (`main`, `develop`)
-  - 9 microservices Spring Boot initialisés avec architecture en couches et Spring IoC
-  - Service Discovery (**Netflix Eureka**) et **Spring Cloud Gateway**
-  - **Auth Service** complet : Spring Security, BCrypt, JWT (Access + Refresh Token rotation/révocation), RBAC (`ROLE_FARMER`, `ROLE_AGRONOMIST`, `ROLE_ADMIN`)
-  - Validation JWT au niveau de l'API Gateway **et** de chaque microservice métier
-  - Pattern **Database per Service** (PostgreSQL + migrations **Flyway**)
-  - Documentation interactive **Swagger / OpenAPI 3** avec authentification Bearer JWT
-  - **Dockerfiles** multi-stage, **Docker Compose** et **Jenkinsfile** initial + tests unitaires **JUnit 5 / Mockito**
-- [x] **Sprint 2 — Intégration Deep Learning, MinIO, gRPC et RabbitMQ**
-  - `plant-image-service` : gestion des parcelles (`EF02`), contrôle qualité image (MIME réel, taille, résolution, flou Laplacien, exposition, antivirus) (`EF04`, `RG01`), stockage privé **MinIO** (`EF05`) et publication RabbitMQ `image.uploaded`
-  - `ai-worker` (Python / gRPC `:50051` + FastAPI `:8000`) : préchargement des modèles au démarrage, lecteur MinIO sécurisé, calibration *temperature scaling* et seuil d'abstention (`EF07`, `EF08`)
-  - `disease-diagnosis-service` : contrat gRPC généré depuis `proto/disease_inference.proto`, file asynchrone RabbitMQ + Dead Letter Queues (`diagnosis.requested`, `diagnosis.completed`, `diagnosis.failed`), idempotence (`Idempotency-Key` + `processed_events`), gestion de l'incertitude (`ABSTAINED`) et résilience **Resilience4j** (Circuit Breaker, Retry, Rate Limiter)
-  - Docker Compose enrichi (PostgreSQL, MinIO `:9000/:9001`, RabbitMQ `:5672/:15672`, `disease-inference-worker`) + tests automatisés Java & Pytest
-- [x] **Sprint 3 — Validation agronomique, alertes, notifications et application Flutter**
-  - `agronomist-review-service` : file de validation priorisant les cas incertains (`ABSTAINED`), décisions expertes historisées (`CONFIRMED`, `CORRECTED`, `REJECTED`), publication RabbitMQ (`review.confirmed`, `review.corrected`, `review.rejected`)
-  - `dataset-service` : conservation idempotente des annotations corrigées et export CSV (`/api/dataset/export`)
-  - `plant-health-alert-service` : création d'alertes **exclusivement après confirmation humaine (`RG03`)**, priorité `gravité × surface × confiance`, accusé de réception
-  - `notification-service` : notifications applicatives événementielles idempotentes (`diagnosis.completed`, `alert.created`, `review.rejected`)
-  - Application mobile **Flutter** (`mobile/`) en Clean Architecture + Riverpod + Dio (JWT & auto-refresh) + Secure Storage + Image Picker, couvrant les 3 profils (Agriculteur, Agronome, Administrateur)
-- [x] **Sprint 4 — Tests avancés, SonarQube, CI/CD complet, monitoring et déploiement**
-  - Observabilité **Micrometer + Prometheus + Grafana** (métriques HTTP/JVM + métriques métier `olive_diagnoses_total`, `ai_worker_inferences_total`, dashboard pré-provisionné) et **SonarQube** (`docker-compose.observability.yml`, `sonar-project.properties`)
-  - Pipeline **Jenkinsfile** complet : build, tests parallèles (Maven/JaCoCo, Pytest, Flutter), SonarQube Quality Gate, Trivy security scan, déploiement staging + smoke/E2E + rollback automatique (`infrastructure/scripts/deploy-and-rollback.sh`), release APK Android
-  - Suites de tests API (**Postman**), charge (**JMeter** 20 VU), sécurité (**Trivy/audit**) et **End-to-End** (`tests/e2e/run_e2e_smoke_and_security.sh`)
-  - Documentation finale (`docs/installation-and-deployment.md`, `docs/user-guide.md`, `docs/final-report-summary.md`) et APK Android Release (`mobile/build/app/outputs/flutter-apk/app-release.apk`)
+SmartOlive is a mobile and microservice platform for olive growers. The farmer photographs a leaf, a fruit or a tree. A YOLO11n detector looks for seven diseases and pests, and an agronomist confirms, corrects or rejects the result. No treatment alert is created without that human decision.
 
-## Architecture du dépôt
+## Why SmartOlive?
+
+Most tools for olive diseases stop at the prediction of a model. SmartOlive adds what comes before and after it.
+
+### Image Control
+Blurry, dark, too small or suspicious files are refused before they reach the model, and the farmer sees the reason.
+
+### Honest Answers
+When its confidence is below 0.45, the model does not answer and the case goes to an expert.
+
+### Human Validation
+An agronomist confirms, corrects or rejects each diagnosis. Only a validated case can create an alert.
+
+### Reusable Corrections
+Each correction is stored with the old label, the new label and the model version, ready for a later training.
+
+## Built With
+
+![Java](https://img.shields.io/badge/Java_21-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring_Boot_3.4-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)
+![Flutter](https://img.shields.io/badge/Flutter-02569B?style=for-the-badge&logo=flutter&logoColor=white)
+![Python](https://img.shields.io/badge/Python_3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL_16-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
+![RabbitMQ](https://img.shields.io/badge/RabbitMQ-FF6600?style=for-the-badge&logo=rabbitmq&logoColor=white)
+![MinIO](https://img.shields.io/badge/MinIO-C72E49?style=for-the-badge&logo=minio&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
+![Jenkins](https://img.shields.io/badge/Jenkins-D24939?style=for-the-badge&logo=jenkins&logoColor=white)
+![Prometheus](https://img.shields.io/badge/Prometheus-E6522C?style=for-the-badge&logo=prometheus&logoColor=white)
+![Grafana](https://img.shields.io/badge/Grafana-F46800?style=for-the-badge&logo=grafana&logoColor=white)
+
+## Table of Contents
+
+- [Overview](#overview)
+- [Why SmartOlive?](#why-smartolive)
+- [Software Architecture](#software-architecture)
+- [Features](#features)
+- [How a Photo Is Processed](#how-a-photo-is-processed)
+- [Technical Stack](#technical-stack)
+- [Project Structure](#project-structure)
+- [Docker Configuration](#docker-configuration)
+- [Getting Started](#getting-started)
+  - [Prerequisites](#prerequisites)
+  - [Installation](#installation)
+- [Usage](#usage)
+- [Mobile Application](#mobile-application)
+- [Swagger API Documentation](#swagger-api-documentation)
+- [The Detection Model](#the-detection-model)
+- [Tests](#tests)
+- [Monitoring](#monitoring)
+- [Screenshots and Video](#screenshots-and-video)
+- [Known Limits](#known-limits)
+- [Contributing](#contributing)
+- [Contributors](#contributors)
+- [Contact](#contact)
+- [Acknowledgments](#acknowledgments)
+- [License](#license)
+
+---
+
+## Software Architecture
+
+![SmartOlive architecture](./assets/architecture.png)
+
+The Flutter application only talks to the API Gateway. Behind it, each service has its own PostgreSQL database. Services exchange events through RabbitMQ, and the diagnosis service calls the Python worker with gRPC. Photos are kept in a private MinIO bucket.
+
+| Component | Port | Gateway route | Role |
+|---|---|---|---|
+| `api-gateway` | 8080 | entry point | JWT check, rate limit, size limit |
+| `discovery-service` | 8761 | | Eureka registry |
+| `auth-service` | 8081 | `/api/auth/**` | accounts, roles, tokens |
+| `plant-image-service` | 8082 | `/api/plant-images/**`, `/api/parcels/**` | plots, image control, storage |
+| `disease-diagnosis-service` | 8083 | `/api/disease-diagnoses/**` | diagnosis requests and history |
+| `agronomist-review-service` | 8084 | `/api/agronomist-reviews/**` | validation queue and decisions |
+| `plant-health-alert-service` | 8085 | `/api/alerts/**` | alerts after validation |
+| `notification-service` | 8086 | `/api/notifications/**` | messages to users |
+| `dataset-service` | 8087 | `/api/dataset/**` | corrected samples, CSV export |
+| `disease-inference-worker` | 50051, 8000 | internal | YOLO11n inference (gRPC), health and metrics (HTTP) |
+
+## Features
+
+**Farmer**
+- create plots and send photos from the camera or the gallery
+- see at once why a photo is refused (too blurry, too dark, too small)
+- follow diagnoses, alerts and notifications
+
+**Agronomist**
+- review the diagnoses, with uncertain cases first
+- confirm, correct or reject, with severity, affected area and comment
+- export the corrected samples through the API
+
+**Administrator**
+- create agronomist accounts, enable or disable users
+
+**Platform**
+- removes the GPS position and other metadata from photos
+- abstains when the confidence is below 0.45
+- keeps the model version with every diagnosis
+- survives a stopped worker (deadline, retries, circuit breaker)
+
+## How a Photo Is Processed
+
+![Path of one photo](./assets/workflow.png)
+
+Dashed arrows show a refused photo or a rejected diagnosis. A diagnosis goes through these states: `PENDING`, `PROCESSING`, then `COMPLETED`, `ABSTAINED` or `FAILED`, and finally `CONFIRMED` once an agronomist has validated or corrected it.
+
+## Technical Stack
+
+### Backend
+- Java 21, Spring Boot 3.4.4, Spring Cloud 2024.0.1 (Gateway, Eureka)
+- Spring Security with JWT, Resilience4j 2.2
+- PostgreSQL 16 with Flyway, RabbitMQ 3.13, MinIO
+- gRPC 1.68 and Protocol Buffers, Maven 3.9+
+
+### AI Worker
+- Python 3.12, PyTorch (CPU), Ultralytics YOLO11
+- gRPC server, FastAPI for health and metrics
+
+### Mobile Application
+- Flutter 3.24+, Dart 3.5+
+- Riverpod, Dio, Flutter Secure Storage, Image Picker
+
+### DevOps
+- Docker Compose, Jenkins, SonarQube, Trivy
+- Prometheus and Grafana, Postman, Apache JMeter
+
+## Project Structure
 
 ```text
-.
-├── backend/
-│   ├── pom.xml                        # Parent Maven (Java 21, Spring Boot 3.4.4, Spring Cloud 2024.0.1)
-│   ├── discovery-service/             # Eureka Server (8761)
-│   ├── api-gateway/                   # Spring Cloud Gateway + JWT Filter (8080)
-│   ├── auth-service/                  # Authentification, RBAC, JWT, Refresh Tokens (8081)
-│   ├── plant-image-service/           # Parcelles, images, contrôle qualité, MinIO (8082)
-│   ├── disease-diagnosis-service/     # Orchestration diagnostic IA & historique (8083)
-│   ├── agronomist-review-service/     # Validation et correction experte (8084)
-│   ├── plant-health-alert-service/    # Alertes phytosanitaires post-validation (8085)
-│   ├── notification-service/          # Notifications utilisateurs (8086)
-│   └── dataset-service/               # Conservation des annotations corrigées (8087)
-├── ai-worker/                         # Worker Python PyTorch / YOLO11 / gRPC (Sprint 2)
-├── mobile/                            # Application Flutter (Sprint 3)
-├── proto/                             # Contrats Protocol Buffers (gRPC)
-├── tests/                             # Collections Postman, JMeter, E2E (Sprints 2–4)
-├── infrastructure/
-│   └── postgres/                      # Scripts d'initialisation Database per Service
-├── docs/
-│   ├── requirements.md                # Analyse des besoins, règles de gestion et Backlog
-│   └── uml/
-│       └── architecture-and-uml.md    # Diagrammes UML et architecture technique
+SmartOlive/
+├── backend/                  # nine Spring Boot modules (Maven)
+├── ai-worker/                # Python worker, model weights and model card
+├── mobile/                   # Flutter application
+├── proto/                    # gRPC contract shared by Java and Python
+├── infrastructure/           # database script, monitoring, Jenkins, deployment
+├── tests/                    # Postman, JMeter, end-to-end and security scripts
+├── docs/                     # detailed documentation (in French)
 ├── docker-compose.yml
-├── Jenkinsfile
-├── .env.example
-└── README.md
+├── docker-compose.observability.yml
+└── Jenkinsfile
 ```
 
-## Ports et endpoints principaux
+The business services of the backend share the same layers:
 
-| Service | Port | Route Gateway | Swagger UI |
-| :--- | :---: | :--- | :--- |
-| `discovery-service` | `8761` | — | `http://localhost:8761` |
-| `api-gateway` | `8080` | Point d'entrée unique | `http://localhost:8080/swagger-ui.html` |
-| `auth-service` | `8081` | `/api/auth/**` | `http://localhost:8081/swagger-ui.html` |
-| `plant-image-service` | `8082` | `/api/plant-images/**`, `/api/parcels/**` | `http://localhost:8082/swagger-ui.html` |
-| `disease-diagnosis-service` | `8083` | `/api/disease-diagnoses/**` | `http://localhost:8083/swagger-ui.html` |
-| `agronomist-review-service` | `8084` | `/api/agronomist-reviews/**` | `http://localhost:8084/swagger-ui.html` |
-| `plant-health-alert-service` | `8085` | `/api/alerts/**` | `http://localhost:8085/swagger-ui.html` |
-| `notification-service` | `8086` | `/api/notifications/**` | `http://localhost:8086/swagger-ui.html` |
-| `dataset-service` | `8087` | `/api/dataset/**` | `http://localhost:8087/swagger-ui.html` |
+| Package | Content |
+|---|---|
+| `controller` | REST endpoints, validated and documented with OpenAPI |
+| `service` | business rules, event consumers and publishers |
+| `repository`, `entity` | access to the database with Spring Data JPA |
+| `dto`, `mapper` | exchanged objects and their conversion |
+| `security` | JWT filter and access rules |
+| `config`, `exception` | RabbitMQ, OpenAPI, common error format |
 
-## Démarrage rapide
+## Docker Configuration
 
-### 1. Compilation et tests unitaires (Maven)
+`docker-compose.yml` starts 13 containers on a private network: PostgreSQL, MinIO, RabbitMQ, the Python worker and the nine Spring Boot applications. `docker-compose.observability.yml` adds Prometheus, Grafana and SonarQube.
 
 ```bash
-cd backend
-mvn clean verify
+docker compose ps                                  # state of the containers
+docker compose logs -f disease-inference-worker    # logs of one service
+docker compose down                                # stop everything
 ```
 
-### 2. Lancement avec Docker Compose
+The main settings are in `.env`:
+
+| Variable | Role |
+|---|---|
+| `POSTGRES_PASSWORD`, `MINIO_SECRET_KEY`, `RABBITMQ_PASSWORD` | passwords of the infrastructure |
+| `JWT_SECRET` | key that signs the tokens |
+| `APP_ADMIN_EMAIL`, `APP_ADMIN_PASSWORD` | first administrator account |
+| `DIAGNOSIS_ABSTENTION_THRESHOLD` | confidence below which the model abstains (0.45) |
+| `GATEWAY_RATE_LIMIT_MAX_REQUESTS` | requests allowed per minute and per address (120) |
+
+## Getting Started
+
+### Prerequisites
+
+- Docker 24+ with Docker Compose v2
+- a few GB of free disk space (the worker image contains PyTorch)
+- for development only: JDK 21, Maven 3.9+, Python 3.12, Flutter 3.24+
+
+### Installation
+
+1. **Clone the repository**
+
+   ```bash
+   git clone https://github.com/RAFIKAITICHOU/SmartOlive.git
+   cd SmartOlive
+   ```
+
+2. **Create the environment file**
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   The values in `.env.example` are for local development. Change `JWT_SECRET`, the administrator password and all other passwords before any other use.
+
+3. **Build and start the platform**
+
+   ```bash
+   docker compose up --build -d
+   docker compose ps
+   ```
+
+4. **Check that the trained model is loaded**
+
+   ```bash
+   curl http://localhost:8000/health
+   ```
+
+   The answer must contain `"backendMode": "yolo11"`. The value `"mock"` means that the weights were not found and that the answers have no diagnostic value.
+
+## Usage
+
+1. The administrator creates an agronomist account in the application.
+2. The farmer signs up, creates a plot and sends a photo.
+3. The result appears in the diagnosis list, marked as provisional.
+4. The agronomist opens the queue and records a decision.
+5. The farmer receives the alert, or the information that the diagnosis was rejected.
+
+The same steps can be done with the API:
 
 ```bash
-cp .env.example .env
-docker compose up --build
+# log in with the account created from .env
+curl -X POST http://localhost:8080/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"<APP_ADMIN_EMAIL>","password":"<APP_ADMIN_PASSWORD>"}'
+
+# send a photo, then ask for a diagnosis
+curl -X POST http://localhost:8080/api/plant-images \
+  -H "Authorization: Bearer <accessToken>" \
+  -F parcelId=<parcelId> -F organType=LEAF -F file=@leaf.jpg
+
+curl -X POST http://localhost:8080/api/disease-diagnoses \
+  -H "Authorization: Bearer <accessToken>" \
+  -H "Content-Type: application/json" \
+  -d '{"imageId":"<imageId>"}'
 ```
 
-### 3. Compte administrateur initial (environnement de développement)
+`organType` is `LEAF`, `FRUIT` or `TREE`. A plot is created with `POST /api/parcels`.
 
-Au démarrage de `auth-service` avec le profil par défaut, un compte administrateur initial est provisionné si absent :
-- **Email** : `admin@olive-platform.ma` (configurable via `APP_ADMIN_EMAIL`)
-- **Mot de passe** : `Admin@2026!` (configurable via `APP_ADMIN_PASSWORD`)
+## Mobile Application
 
-> **Important :** Changez les secrets (`JWT_SECRET`, mots de passe PostgreSQL et admin) avant tout déploiement hors développement.
+```bash
+cd mobile
+flutter pub get
+flutter run
+```
+
+On the Android emulator the application reaches the gateway at `http://10.0.2.2:8080`. On a real phone, give the address of your computer:
+
+```bash
+flutter run --dart-define=API_BASE_URL=http://<computer-ip>:8080
+```
+
+To build the Android package: `flutter build apk --release`.
+
+## Swagger API Documentation
+
+Swagger UI for all the services is available through the gateway: [http://localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html)
+
+A Postman collection is provided in `tests/postman/`.
+
+## The Detection Model
+
+| | |
+|---|---|
+| Model | YOLO11n, 960 px, 2.6 M parameters |
+| Classes | peacock spot, *Aculus* mites, anthracnose, black scale, psyllid, olive knot (`tuberculosis`), olive fly |
+| mAP@0.5 | 0.518 on 234 test images with hand-drawn boxes |
+| Macro-F1 | 0.518 |
+
+Olive fly and psyllid are the weak classes. The test photos come from the web, not from an orchard. See [`ai-worker/weights/MODEL_CARD.md`](./ai-worker/weights/MODEL_CARD.md) for the results per class. Training and evaluation code: [OLV-Smart](https://github.com/LayhiRayan/OLV-Smart).
+
+## Tests
+
+```bash
+# Java services
+cd backend && mvn clean verify && cd ..
+
+# Python worker
+pip install -r ai-worker/requirements.txt
+bash ai-worker/scripts/generate_proto.sh
+PYTHONPATH=ai-worker pytest -v ai-worker/tests
+
+# Flutter application
+cd mobile && flutter test && cd ..
+
+# complete scenario, with the platform running
+bash tests/e2e/run_e2e_smoke_and_security.sh http://localhost:8080
+```
+
+## Monitoring
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d
+```
+
+Grafana is then on port 3000, Prometheus on port 9090 and SonarQube on port 9002.
+
+## Screenshots and Video
+
+<!-- TODO: add real screenshots in assets/ and the link of the demonstration video -->
+
+## Known Limits
+
+- The review screen does not show the photo yet.
+- The boxes are returned by the API but not drawn in the application.
+- The model has no "healthy" class: a healthy leaf gives `ABSTAINED`.
+- The platform has not been tested by growers. It supports a decision and does not replace an agronomist.
+
+## Contributing
+
+1. Fork the repository
+2. Create a branch from `develop`
+3. Commit your changes and run the tests
+4. Open a pull request towards `develop`
+
+## Contributors
+
+- Rafik Ait Ichou ([RAFIKAITICHOU](https://github.com/RAFIKAITICHOU))
+- Hatim Koubri
+- Rayan Layhi ([LayhiRayan](https://github.com/LayhiRayan))
+
+## Contact
+
+For any question, feedback or support:
+
+- [rayanlayhi1332@gmail.com](mailto:rayanlayhi1332@gmail.com)
+
+## Acknowledgments
+
+- Prof. Mohamed Lachgar, for supervising the project
+- Moroccan School of Engineering Science (EMSI), Marrakech
+- the authors of the public olive image collections used to train the detector
+
+## License
+
+This project is licensed under the MIT License. See the [LICENSE](./LICENSE) file.
+
+The inference worker depends on [Ultralytics](https://github.com/ultralytics/ultralytics), which has its own license (AGPL-3.0).
