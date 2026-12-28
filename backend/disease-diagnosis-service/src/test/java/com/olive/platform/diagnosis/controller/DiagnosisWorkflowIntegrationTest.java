@@ -144,7 +144,7 @@ class DiagnosisWorkflowIntegrationTest {
                 .claim("role", role)
                 .claim("tokenType", "ACCESS")
                 .issuedAt(new Date())
-                .expiration(Date.from(Instant.now().plusSeconds(300)))
+                .expiration(Date.from(Instant.now().plusSeconds(3600)))
                 .signWith(key)
                 .compact();
     }
