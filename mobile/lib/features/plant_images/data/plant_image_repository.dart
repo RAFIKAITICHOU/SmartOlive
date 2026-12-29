@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
@@ -8,6 +10,11 @@ import '../domain/plant_image_models.dart';
 
 final plantImageRepositoryProvider = Provider<PlantImageRepository>(
   (ref) => PlantImageRepository(ref.watch(dioProvider)),
+);
+
+/// The photo of a diagnosis, kept while it is on screen.
+final plantImageContentProvider = FutureProvider.autoDispose.family<Uint8List, String>(
+  (ref, imageId) => ref.watch(plantImageRepositoryProvider).downloadImage(imageId),
 );
 
 class PlantImageRepository {
@@ -61,6 +68,23 @@ class PlantImageRepository {
       });
       final resp = await _dio.post('/api/plant-images', data: formData);
       return PlantImageModel.fromJson(resp.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      throw ApiException.fromDioError(e);
+    }
+  }
+
+  /// Private photo: the server only gives it to its owner, an agronomist or an
+  /// administrator.
+  Future<Uint8List> downloadImage(String imageId) async {
+    try {
+      final resp = await _dio.get<List<int>>(
+        '/api/plant-images/$imageId/content',
+        options: Options(
+          responseType: ResponseType.bytes,
+          headers: {'Accept': 'image/*, application/json'},
+        ),
+      );
+      return Uint8List.fromList(resp.data ?? const []);
     } on DioException catch (e) {
       throw ApiException.fromDioError(e);
     }
