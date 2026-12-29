@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/ui_kit.dart';
 import '../../authentication/domain/user_model.dart';
 import '../data/admin_repository.dart';
 
@@ -44,42 +45,47 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
     final passCtrl = TextEditingController();
     String role = 'ROLE_AGRONOMIST';
 
-    final created = await showDialog<bool>(
+    final created = await showOliveSheet<bool>(
       context: context,
+      title: 'Nouveau compte',
+      subtitle: 'Le compte est utilisable tout de suite.',
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('Habiliter un compte expert'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Nom complet')),
-                const SizedBox(height: 10),
-                TextField(controller: emailCtrl, decoration: const InputDecoration(labelText: 'Email')),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: passCtrl,
-                  obscureText: true,
-                  decoration: const InputDecoration(labelText: 'Mot de passe (min. 8 car.)'),
-                ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  initialValue: role,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Rôle'),
-                  items: const [
-                    DropdownMenuItem(value: 'ROLE_AGRONOMIST', child: Text('Agronome (ROLE_AGRONOMIST)', overflow: TextOverflow.ellipsis)),
-                    DropdownMenuItem(value: 'ROLE_FARMER', child: Text('Agriculteur (ROLE_FARMER)', overflow: TextOverflow.ellipsis)),
-                    DropdownMenuItem(value: 'ROLE_ADMIN', child: Text('Administrateur (ROLE_ADMIN)', overflow: TextOverflow.ellipsis)),
-                  ],
-                  onChanged: (v) => setLocal(() => role = v!),
-                ),
-              ],
+        builder: (ctx, setLocal) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: nameCtrl,
+              textCapitalization: TextCapitalization.words,
+              textInputAction: TextInputAction.next,
+              decoration: const InputDecoration(labelText: 'Nom complet'),
             ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
-            ElevatedButton(
+            const SizedBox(height: 12),
+            TextField(
+              controller: emailCtrl,
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+              decoration: const InputDecoration(labelText: 'Email'),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: passCtrl,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: 'Mot de passe (min. 8 car.)'),
+            ),
+            const SectionTitle('Rôle', inset: 0),
+            Segmented<String>(
+              options: const [
+                ('ROLE_AGRONOMIST', 'Agronome'),
+                ('ROLE_FARMER', 'Agriculteur'),
+                ('ROLE_ADMIN', 'Administrateur'),
+              ],
+              selected: role,
+              onChanged: (value) => setLocal(() => role = value),
+            ),
+            const SizedBox(height: 28),
+            PrimaryButton(
+              label: 'Créer',
               onPressed: () async {
                 if (nameCtrl.text.trim().length < 2 || passCtrl.text.length < 8) return;
                 await ref.read(adminRepositoryProvider).createUser(
@@ -90,8 +96,9 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                     );
                 if (ctx.mounted) Navigator.pop(ctx, true);
               },
-              child: const Text('Créer'),
             ),
+            const SizedBox(height: 4),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
           ],
         ),
       ),
@@ -103,54 +110,62 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: RefreshIndicator(
-        onRefresh: _refresh,
-        child: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : _error != null
-                ? ListView(
-                    padding: const EdgeInsets.all(24),
-                    children: [
-                      Text(_error!, style: const TextStyle(color: OliveColors.danger)),
-                      const SizedBox(height: 12),
-                      ElevatedButton(onPressed: _refresh, child: const Text('Réessayer')),
-                    ],
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.all(12),
-                    itemCount: _users.length,
-                    itemBuilder: (ctx, i) {
-                      final u = _users[i];
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        child: ListTile(
-                          leading: const CircleAvatar(
-                            backgroundColor: OliveColors.primary,
-                            child: Icon(Icons.person, color: Colors.white),
-                          ),
-                          title: Text(u.fullName, style: const TextStyle(fontWeight: FontWeight.w600)),
-                          subtitle: Text('${u.email}\n${u.roleDisplayFr}'),
-                          isThreeLine: true,
-                          trailing: Switch(
-                            value: u.enabled,
-                            onChanged: (val) async {
-                              await ref.read(adminRepositoryProvider).setUserEnabled(u.id, val);
-                              await _refresh();
-                            },
-                          ),
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        RefreshIndicator(
+          onRefresh: _refresh,
+          edgeOffset: MediaQuery.paddingOf(context).top,
+          child: _loading
+              ? const LoadingState()
+              : _error != null
+                  ? ErrorState(message: _error!, onRetry: _refresh)
+                  : ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: pagePadding(context, extraBottom: 72),
+                      children: [
+                        GlassGroup(
+                          children: [
+                            for (final u in _users)
+                              GlassRow(
+                                key: ValueKey(u.id),
+                                leading: InitialsAvatar(name: u.fullName, muted: !u.enabled),
+                                title: u.fullName,
+                                detail: Text(
+                                  u.enabled
+                                      ? '${u.roleDisplayFr}\n${u.email}'
+                                      : '${u.roleDisplayFr}, désactivé\n${u.email}',
+                                  style: context.type.bodySmall,
+                                ),
+                                trailing: Semantics(
+                                  label: 'Compte de ${u.fullName}',
+                                  child: Switch(
+                                    value: u.enabled,
+                                    onChanged: (val) async {
+                                      await ref
+                                          .read(adminRepositoryProvider)
+                                          .setUserEnabled(u.id, val);
+                                      await _refresh();
+                                    },
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
-                      );
-                    },
-                  ),
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _showCreateAgronomistDialog,
-        backgroundColor: OliveColors.primary,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.person_add_alt_1),
-        label: const Text('Nouvel expert'),
-      ),
+                      ],
+                    ),
+        ),
+        Positioned(
+          left: 20,
+          right: 20,
+          bottom: MediaQuery.paddingOf(context).bottom + 16,
+          child: PrimaryButton(
+            label: 'Nouvel expert',
+            icon: Icons.add_rounded,
+            onPressed: _showCreateAgronomistDialog,
+          ),
+        ),
+      ],
     );
   }
 }

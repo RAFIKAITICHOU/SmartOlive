@@ -1,7 +1,13 @@
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/grove.dart';
+import '../../../core/widgets/smart_olive_logo.dart';
+import '../../../core/widgets/ui_kit.dart';
 import 'auth_controller.dart';
 import 'register_screen.dart';
 
@@ -36,121 +42,133 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authControllerProvider);
+    final c = context.c;
 
     return Scaffold(
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        color: OliveColors.primary.withValues(alpha: 0.12),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.eco_rounded,
-                        size: 56,
-                        color: OliveColors.primary,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Olive Diagnostic',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: OliveColors.primaryDark,
+        child: LayoutBuilder(
+          builder: (context, box) => Center(
+            child: SizedBox(
+              width: math.min(box.maxWidth, 440),
+              child: SingleChildScrollView(
+                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: box.maxHeight),
+                  child: IntrinsicHeight(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Align(
+                          alignment: Alignment.centerRight,
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(0, 8, 12, 0),
+                            child: ThemeButton(),
                           ),
-                    ),
-                    const SizedBox(height: 6),
-                    const Text(
-                      'Plateforme intelligente de diagnostic précoce des maladies de l\'olivier',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: OliveColors.textSecondary),
-                    ),
-                    const SizedBox(height: 28),
-                    if (authState.error != null) ...[
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: OliveColors.danger.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: OliveColors.danger.withValues(alpha: 0.4)),
                         ),
-                        child: Text(
-                          authState.error!,
-                          style: const TextStyle(color: OliveColors.danger),
+                        const Spacer(),
+                        const Center(
+                          child: SmartOliveLogo(size: 116, showName: true, animate: true),
                         ),
-                      ),
-                      const SizedBox(height: 16),
-                    ],
-                    TextFormField(
-                      controller: _emailCtrl,
-                      keyboardType: TextInputType.emailAddress,
-                      decoration: const InputDecoration(
-                        labelText: 'Adresse email',
-                        prefixIcon: Icon(Icons.email_outlined),
-                      ),
-                      validator: (v) =>
-                          (v == null || !v.contains('@')) ? 'Email invalide' : null,
-                    ),
-                    const SizedBox(height: 14),
-                    TextFormField(
-                      controller: _passwordCtrl,
-                      obscureText: _obscure,
-                      decoration: InputDecoration(
-                        labelText: 'Mot de passe',
-                        prefixIcon: const Icon(Icons.lock_outline),
-                        suffixIcon: IconButton(
-                          icon: Icon(_obscure ? Icons.visibility : Icons.visibility_off),
-                          onPressed: () => setState(() => _obscure = !_obscure),
+                        const SizedBox(height: 14),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 48),
+                          child: Text(
+                            'Photographiez vos oliviers, un agronome confirme le diagnostic.',
+                            textAlign: TextAlign.center,
+                            style: context.type.bodyMedium?.copyWith(color: c.ink2),
+                          ),
                         ),
-                      ),
-                      validator: (v) =>
-                          (v == null || v.isEmpty) ? 'Mot de passe requis' : null,
+                        const Spacer(),
+                        const SizedBox(height: 24),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                          child: Glass(
+                            radius: 34,
+                            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                            child: _form(authState),
+                          ),
+                        ),
+                        if (kDebugMode)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Text(
+                              'Démo admin : admin@olive-platform.ma / Admin@2026!',
+                              textAlign: TextAlign.center,
+                              style: context.type.bodySmall?.copyWith(fontSize: 12),
+                            ),
+                          ),
+                      ],
                     ),
-                    const SizedBox(height: 20),
-                    ElevatedButton(
-                      onPressed: authState.submitting ? null : _submit,
-                      child: authState.submitting
-                          ? const SizedBox(
-                              height: 20,
-                              width: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Text('Se connecter'),
-                    ),
-                    const SizedBox(height: 12),
-                    TextButton(
-                      onPressed: authState.submitting
-                          ? null
-                          : () => Navigator.of(context).push(
-                                MaterialPageRoute(builder: (_) => const RegisterScreen()),
-                              ),
-                      child: const Text('Créer un compte agriculteur'),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Démo admin : admin@olive-platform.ma / Admin@2026!',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 12, color: OliveColors.textSecondary),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _form(AuthState authState) {
+    return Form(
+      key: _formKey,
+      child: AutofillGroup(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AnimatedSize(
+              duration: OliveMotion.move,
+              curve: OliveMotion.settle,
+              alignment: Alignment.topCenter,
+              child: authState.error == null
+                  ? const SizedBox(width: double.infinity)
+                  : Padding(
+                      padding: const EdgeInsets.fromLTRB(6, 4, 6, 16),
+                      child: Note(authState.error!, tone: NoteTone.danger),
+                    ),
+            ),
+            TextFormField(
+              controller: _emailCtrl,
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+              autofillHints: const [AutofillHints.email],
+              decoration: const InputDecoration(labelText: 'Adresse email'),
+              validator: (v) => (v == null || !v.contains('@')) ? 'Email invalide' : null,
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _passwordCtrl,
+              obscureText: _obscure,
+              textInputAction: TextInputAction.done,
+              autofillHints: const [AutofillHints.password],
+              decoration: InputDecoration(
+                labelText: 'Mot de passe',
+                suffixIcon: IconButton(
+                  tooltip: _obscure ? 'Afficher le mot de passe' : 'Masquer le mot de passe',
+                  icon: Icon(
+                    _obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                  ),
+                  onPressed: () => setState(() => _obscure = !_obscure),
+                ),
+              ),
+              validator: (v) => (v == null || v.isEmpty) ? 'Mot de passe requis' : null,
+            ),
+            const SizedBox(height: 16),
+            PrimaryButton(
+              label: 'Se connecter',
+              busy: authState.submitting,
+              onPressed: authState.submitting ? null : _submit,
+            ),
+            const SizedBox(height: 4),
+            TextButton(
+              onPressed: authState.submitting
+                  ? null
+                  : () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const RegisterScreen()),
+                      ),
+              child: const Text('Créer un compte agriculteur'),
+            ),
+          ],
         ),
       ),
     );

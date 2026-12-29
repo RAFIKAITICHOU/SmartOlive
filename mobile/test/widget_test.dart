@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:olive_disease_mobile/core/network/dio_client.dart';
 import 'package:olive_disease_mobile/core/security/token_storage.dart';
 import 'package:olive_disease_mobile/core/theme/app_theme.dart';
+import 'package:olive_disease_mobile/core/widgets/smart_olive_logo.dart';
 import 'package:olive_disease_mobile/features/alerts/data/alert_repository.dart';
 import 'package:olive_disease_mobile/features/authentication/domain/user_model.dart';
 import 'package:olive_disease_mobile/features/authentication/presentation/login_screen.dart';
@@ -34,7 +35,7 @@ class _InMemoryTokenStorage implements TokenStorage {
 }
 
 void main() {
-  testWidgets('LoginScreen renders Olive Diagnostic branding and validates empty fields', (tester) async {
+  testWidgets('LoginScreen renders SmartOlive branding and validates empty fields', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [tokenStorageProvider.overrideWithValue(_InMemoryTokenStorage())],
@@ -46,7 +47,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Olive Diagnostic'), findsOneWidget);
+    expect(find.byType(SmartOliveLogo), findsOneWidget);
     expect(find.text('Se connecter'), findsOneWidget);
 
     await tester.tap(find.text('Se connecter'));
