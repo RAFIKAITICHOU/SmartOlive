@@ -13,7 +13,7 @@ SmartOlive is a mobile and microservice platform for olive growers. The farmer p
 
 ## Demo Video
 
-[Watch the SmartOlive demo](./assets/final.mov)
+[![SmartOlive demo](./assets/architecture.png)](./assets/final.mp4)
 
 ## Why SmartOlive?
 
