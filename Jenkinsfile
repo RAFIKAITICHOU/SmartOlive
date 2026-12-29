@@ -53,60 +53,56 @@ pipeline {
 
         stage('3. Automated Testing & JaCoCo Coverage') {
             parallel {
-                stage('Microservice Tests') {
-                    parallel {
-                        stage('Discovery Service Tests') {
-                            steps { dir('backend') { sh 'mvn -B -pl discovery-service test' } }
-                            post { always { junit allowEmptyResults: true, testResults: 'backend/discovery-service/target/surefire-reports/*.xml' } }
-                        }
-                        stage('API Gateway Tests') {
-                            steps { dir('backend') { sh 'mvn -B -pl api-gateway test' } }
-                            post { always { junit allowEmptyResults: true, testResults: 'backend/api-gateway/target/surefire-reports/*.xml' } }
-                        }
-                        stage('Auth Service Tests') {
-                            steps { dir('backend') { sh 'mvn -B -pl auth-service test' } }
-                            post { always { junit allowEmptyResults: true, testResults: 'backend/auth-service/target/surefire-reports/*.xml' } }
-                        }
-                        stage('Plant Image Service Tests') {
-                            steps { dir('backend') { sh 'mvn -B -pl plant-image-service test' } }
-                            post { always { junit allowEmptyResults: true, testResults: 'backend/plant-image-service/target/surefire-reports/*.xml' } }
-                        }
-                        stage('Disease Diagnosis Service Tests') {
-                            steps {
-                                dir('backend') {
-                                    sh "mvn -B -pl disease-diagnosis-service test '-Dtest=!DiagnosisWorkflowIntegrationTest'"
-                                    script {
-                                        def integrationExit = sh(
-                                            script: 'timeout --signal=TERM --kill-after=10s 5m mvn -B -pl disease-diagnosis-service -Dtest=DiagnosisWorkflowIntegrationTest test',
-                                            returnStatus: true
-                                        )
-                                        if (integrationExit == 124 || integrationExit == 137) {
-                                            echo 'SKIPPED DiagnosisWorkflowIntegrationTest: exceeded the 5-minute limit.'
-                                        } else if (integrationExit != 0) {
-                                            error("DiagnosisWorkflowIntegrationTest failed with exit code ${integrationExit}.")
-                                        }
-                                    }
+                stage('Discovery Service Tests') {
+                    steps { dir('backend') { sh 'mvn -B -pl discovery-service test' } }
+                    post { always { junit allowEmptyResults: true, testResults: 'backend/discovery-service/target/surefire-reports/*.xml' } }
+                }
+                stage('API Gateway Tests') {
+                    steps { dir('backend') { sh 'mvn -B -pl api-gateway test' } }
+                    post { always { junit allowEmptyResults: true, testResults: 'backend/api-gateway/target/surefire-reports/*.xml' } }
+                }
+                stage('Auth Service Tests') {
+                    steps { dir('backend') { sh 'mvn -B -pl auth-service test' } }
+                    post { always { junit allowEmptyResults: true, testResults: 'backend/auth-service/target/surefire-reports/*.xml' } }
+                }
+                stage('Plant Image Service Tests') {
+                    steps { dir('backend') { sh 'mvn -B -pl plant-image-service test' } }
+                    post { always { junit allowEmptyResults: true, testResults: 'backend/plant-image-service/target/surefire-reports/*.xml' } }
+                }
+                stage('Disease Diagnosis Service Tests') {
+                    steps {
+                        dir('backend') {
+                            sh "mvn -B -pl disease-diagnosis-service test '-Dtest=!DiagnosisWorkflowIntegrationTest'"
+                            script {
+                                def integrationExit = sh(
+                                    script: 'timeout --signal=TERM --kill-after=10s 5m mvn -B -pl disease-diagnosis-service -Dtest=DiagnosisWorkflowIntegrationTest test',
+                                    returnStatus: true
+                                )
+                                if (integrationExit == 124 || integrationExit == 137) {
+                                    echo 'SKIPPED DiagnosisWorkflowIntegrationTest: exceeded the 5-minute limit.'
+                                } else if (integrationExit != 0) {
+                                    error("DiagnosisWorkflowIntegrationTest failed with exit code ${integrationExit}.")
                                 }
                             }
-                            post { always { junit allowEmptyResults: true, testResults: 'backend/disease-diagnosis-service/target/surefire-reports/*.xml' } }
-                        }
-                        stage('Agronomist Review Service Tests') {
-                            steps { dir('backend') { sh 'mvn -B -pl agronomist-review-service test' } }
-                            post { always { junit allowEmptyResults: true, testResults: 'backend/agronomist-review-service/target/surefire-reports/*.xml' } }
-                        }
-                        stage('Plant Health Alert Service Tests') {
-                            steps { dir('backend') { sh 'mvn -B -pl plant-health-alert-service test' } }
-                            post { always { junit allowEmptyResults: true, testResults: 'backend/plant-health-alert-service/target/surefire-reports/*.xml' } }
-                        }
-                        stage('Notification Service Tests') {
-                            steps { dir('backend') { sh 'mvn -B -pl notification-service test' } }
-                            post { always { junit allowEmptyResults: true, testResults: 'backend/notification-service/target/surefire-reports/*.xml' } }
-                        }
-                        stage('Dataset Service Tests') {
-                            steps { dir('backend') { sh 'mvn -B -pl dataset-service test' } }
-                            post { always { junit allowEmptyResults: true, testResults: 'backend/dataset-service/target/surefire-reports/*.xml' } }
                         }
                     }
+                    post { always { junit allowEmptyResults: true, testResults: 'backend/disease-diagnosis-service/target/surefire-reports/*.xml' } }
+                }
+                stage('Agronomist Review Service Tests') {
+                    steps { dir('backend') { sh 'mvn -B -pl agronomist-review-service test' } }
+                    post { always { junit allowEmptyResults: true, testResults: 'backend/agronomist-review-service/target/surefire-reports/*.xml' } }
+                }
+                stage('Plant Health Alert Service Tests') {
+                    steps { dir('backend') { sh 'mvn -B -pl plant-health-alert-service test' } }
+                    post { always { junit allowEmptyResults: true, testResults: 'backend/plant-health-alert-service/target/surefire-reports/*.xml' } }
+                }
+                stage('Notification Service Tests') {
+                    steps { dir('backend') { sh 'mvn -B -pl notification-service test' } }
+                    post { always { junit allowEmptyResults: true, testResults: 'backend/notification-service/target/surefire-reports/*.xml' } }
+                }
+                stage('Dataset Service Tests') {
+                    steps { dir('backend') { sh 'mvn -B -pl dataset-service test' } }
+                    post { always { junit allowEmptyResults: true, testResults: 'backend/dataset-service/target/surefire-reports/*.xml' } }
                 }
                 stage('Python AI Worker Tests (Pytest)') {
                     steps {
