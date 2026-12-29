@@ -1,0 +1,61 @@
+timeStamp,elapsed,label,responseCode,responseMessage,threadName,dataType,success,failureMessage,bytes,sentBytes,grpThreads,allThreads,URL,Latency,IdleTime,Connect
+1798506062595,1574,POST /api/auth/login,503,Service Unavailable,5 Concurrent Users 1-1,text,false,,529,279,1,1,http://host.docker.internal:18080/api/auth/login,1560,0,96
+1798506064303,24,GET /api/disease-diagnoses,401,Unauthorized,5 Concurrent Users 1-1,text,false,,636,229,1,1,http://host.docker.internal:18080/api/disease-diagnoses,23,0,4
+1798506064330,21,GET /api/alerts,401,Unauthorized,5 Concurrent Users 1-1,text,false,,625,218,1,1,http://host.docker.internal:18080/api/alerts,21,0,5
+1798506064353,23,GET /api/notifications,401,Unauthorized,5 Concurrent Users 1-1,text,false,,632,225,1,1,http://host.docker.internal:18080/api/notifications,23,0,3
+1798506064378,38,POST /api/auth/login,503,Service Unavailable,5 Concurrent Users 1-1,text,false,,530,279,1,1,http://host.docker.internal:18080/api/auth/login,38,0,4
+1798506064418,43,GET /api/disease-diagnoses,401,Unauthorized,5 Concurrent Users 1-1,text,false,,636,229,1,1,http://host.docker.internal:18080/api/disease-diagnoses,43,0,4
+1798506064463,54,GET /api/alerts,401,Unauthorized,5 Concurrent Users 1-1,text,false,,625,218,1,1,http://host.docker.internal:18080/api/alerts,53,0,9
+1798506064518,74,GET /api/notifications,401,Unauthorized,5 Concurrent Users 1-1,text,false,,632,225,1,1,http://host.docker.internal:18080/api/notifications,74,0,48
+1798506064594,41,POST /api/auth/login,503,Service Unavailable,5 Concurrent Users 1-1,text,false,,530,279,1,1,http://host.docker.internal:18080/api/auth/login,40,0,4
+1798506064636,27,GET /api/disease-diagnoses,401,Unauthorized,5 Concurrent Users 1-1,text,false,,636,229,1,1,http://host.docker.internal:18080/api/disease-diagnoses,26,0,4
+1798506064665,34,GET /api/alerts,401,Unauthorized,5 Concurrent Users 1-1,text,false,,625,218,1,1,http://host.docker.internal:18080/api/alerts,34,0,5
+1798506064700,30,GET /api/notifications,401,Unauthorized,5 Concurrent Users 1-1,text,false,,632,225,1,1,http://host.docker.internal:18080/api/notifications,29,0,5
+1798506066512,24,POST /api/auth/login,503,Service Unavailable,5 Concurrent Users 1-2,text,false,,530,279,1,1,http://host.docker.internal:18080/api/auth/login,24,0,4
+1798506066538,24,GET /api/disease-diagnoses,401,Unauthorized,5 Concurrent Users 1-2,text,false,,636,229,1,1,http://host.docker.internal:18080/api/disease-diagnoses,24,0,2
+1798506066563,11,GET /api/alerts,401,Unauthorized,5 Concurrent Users 1-2,text,false,,625,218,1,1,http://host.docker.internal:18080/api/alerts,11,0,3
+1798506066574,9,GET /api/notifications,401,Unauthorized,5 Concurrent Users 1-2,text,false,,632,225,1,1,http://host.docker.internal:18080/api/notifications,9,0,3
+1798506066584,15,POST /api/auth/login,503,Service Unavailable,5 Concurrent Users 1-2,text,false,,530,279,1,1,http://host.docker.internal:18080/api/auth/login,15,0,2
+1798506066600,11,GET /api/disease-diagnoses,401,Unauthorized,5 Concurrent Users 1-2,text,false,,636,229,1,1,http://host.docker.internal:18080/api/disease-diagnoses,11,0,3
+1798506066612,11,GET /api/alerts,401,Unauthorized,5 Concurrent Users 1-2,text,false,,625,218,1,1,http://host.docker.internal:18080/api/alerts,10,0,3
+1798506066623,11,GET /api/notifications,401,Unauthorized,5 Concurrent Users 1-2,text,false,,632,225,1,1,http://host.docker.internal:18080/api/notifications,11,0,4
+1798506066635,14,POST /api/auth/login,503,Service Unavailable,5 Concurrent Users 1-2,text,false,,529,279,1,1,http://host.docker.internal:18080/api/auth/login,13,0,4
+1798506066650,9,GET /api/disease-diagnoses,401,Unauthorized,5 Concurrent Users 1-2,text,false,,635,229,1,1,http://host.docker.internal:18080/api/disease-diagnoses,9,0,4
+1798506066659,11,GET /api/alerts,401,Unauthorized,5 Concurrent Users 1-2,text,false,,624,218,1,1,http://host.docker.internal:18080/api/alerts,10,0,4
+1798506066670,9,GET /api/notifications,401,Unauthorized,5 Concurrent Users 1-2,text,false,,631,225,1,1,http://host.docker.internal:18080/api/notifications,9,0,3
+1798506066199,23,POST /api/auth/login,503,Service Unavailable,5 Concurrent Users 1-3,text,false,,529,279,1,1,http://host.docker.internal:18080/api/auth/login,23,0,4
+1798506066224,17,GET /api/disease-diagnoses,401,Unauthorized,5 Concurrent Users 1-3,text,false,,635,229,1,1,http://host.docker.internal:18080/api/disease-diagnoses,17,0,3
+1798506066242,17,GET /api/alerts,401,Unauthorized,5 Concurrent Users 1-3,text,false,,624,218,1,1,http://host.docker.internal:18080/api/alerts,17,0,4
+1798506066260,24,GET /api/notifications,401,Unauthorized,5 Concurrent Users 1-3,text,false,,631,225,1,1,http://host.docker.internal:18080/api/notifications,24,0,12
+1798506066285,21,POST /api/auth/login,503,Service Unavailable,5 Concurrent Users 1-3,text,false,,529,279,1,1,http://host.docker.internal:18080/api/auth/login,21,0,7
+1798506066307,13,GET /api/disease-diagnoses,401,Unauthorized,5 Concurrent Users 1-3,text,false,,635,229,1,1,http://host.docker.internal:18080/api/disease-diagnoses,13,0,4
+1798506066321,14,GET /api/alerts,401,Unauthorized,5 Concurrent Users 1-3,text,false,,624,218,1,1,http://host.docker.internal:18080/api/alerts,14,0,4
+1798506066337,23,GET /api/notifications,401,Unauthorized,5 Concurrent Users 1-3,text,false,,631,225,1,1,http://host.docker.internal:18080/api/notifications,22,0,4
+1798506066361,23,POST /api/auth/login,503,Service Unavailable,5 Concurrent Users 1-3,text,false,,529,279,1,1,http://host.docker.internal:18080/api/auth/login,23,0,5
+1798506066385,15,GET /api/disease-diagnoses,401,Unauthorized,5 Concurrent Users 1-3,text,false,,635,229,1,1,http://host.docker.internal:18080/api/disease-diagnoses,15,0,4
+1798506066402,17,GET /api/alerts,401,Unauthorized,5 Concurrent Users 1-3,text,false,,624,218,1,1,http://host.docker.internal:18080/api/alerts,17,0,3
+1798506066420,16,GET /api/notifications,401,Unauthorized,5 Concurrent Users 1-3,text,false,,631,225,1,1,http://host.docker.internal:18080/api/notifications,16,0,5
+1798506068204,18,POST /api/auth/login,503,Service Unavailable,5 Concurrent Users 1-4,text,false,,529,279,1,1,http://host.docker.internal:18080/api/auth/login,18,0,3
+1798506068224,12,GET /api/disease-diagnoses,401,Unauthorized,5 Concurrent Users 1-4,text,false,,635,229,1,1,http://host.docker.internal:18080/api/disease-diagnoses,12,0,3
+1798506068237,12,GET /api/alerts,401,Unauthorized,5 Concurrent Users 1-4,text,false,,624,218,1,1,http://host.docker.internal:18080/api/alerts,12,0,3
+1798506068251,11,GET /api/notifications,401,Unauthorized,5 Concurrent Users 1-4,text,false,,631,225,1,1,http://host.docker.internal:18080/api/notifications,11,0,3
+1798506068263,19,POST /api/auth/login,503,Service Unavailable,5 Concurrent Users 1-4,text,false,,529,279,1,1,http://host.docker.internal:18080/api/auth/login,19,0,3
+1798506068283,12,GET /api/disease-diagnoses,401,Unauthorized,5 Concurrent Users 1-4,text,false,,635,229,1,1,http://host.docker.internal:18080/api/disease-diagnoses,12,0,3
+1798506068296,10,GET /api/alerts,401,Unauthorized,5 Concurrent Users 1-4,text,false,,624,218,1,1,http://host.docker.internal:18080/api/alerts,9,0,2
+1798506068306,15,GET /api/notifications,401,Unauthorized,5 Concurrent Users 1-4,text,false,,631,225,1,1,http://host.docker.internal:18080/api/notifications,14,0,5
+1798506068324,22,POST /api/auth/login,503,Service Unavailable,5 Concurrent Users 1-4,text,false,,529,279,1,1,http://host.docker.internal:18080/api/auth/login,22,0,9
+1798506068348,15,GET /api/disease-diagnoses,401,Unauthorized,5 Concurrent Users 1-4,text,false,,635,229,1,1,http://host.docker.internal:18080/api/disease-diagnoses,15,0,4
+1798506068365,21,GET /api/alerts,401,Unauthorized,5 Concurrent Users 1-4,text,false,,624,218,1,1,http://host.docker.internal:18080/api/alerts,20,0,3
+1798506068388,17,GET /api/notifications,401,Unauthorized,5 Concurrent Users 1-4,text,false,,631,225,1,1,http://host.docker.internal:18080/api/notifications,17,0,4
+1798506070198,20,POST /api/auth/login,503,Service Unavailable,5 Concurrent Users 1-5,text,false,,529,279,1,1,http://host.docker.internal:18080/api/auth/login,20,0,6
+1798506070219,11,GET /api/disease-diagnoses,401,Unauthorized,5 Concurrent Users 1-5,text,false,,635,229,1,1,http://host.docker.internal:18080/api/disease-diagnoses,11,0,4
+1798506070233,11,GET /api/alerts,401,Unauthorized,5 Concurrent Users 1-5,text,false,,624,218,1,1,http://host.docker.internal:18080/api/alerts,11,0,3
+1798506070244,9,GET /api/notifications,401,Unauthorized,5 Concurrent Users 1-5,text,false,,631,225,1,1,http://host.docker.internal:18080/api/notifications,9,0,3
+1798506070253,12,POST /api/auth/login,503,Service Unavailable,5 Concurrent Users 1-5,text,false,,529,279,1,1,http://host.docker.internal:18080/api/auth/login,12,0,3
+1798506070266,12,GET /api/disease-diagnoses,401,Unauthorized,5 Concurrent Users 1-5,text,false,,635,229,1,1,http://host.docker.internal:18080/api/disease-diagnoses,12,0,2
+1798506070279,8,GET /api/alerts,401,Unauthorized,5 Concurrent Users 1-5,text,false,,624,218,1,1,http://host.docker.internal:18080/api/alerts,8,0,2
+1798506070288,10,GET /api/notifications,401,Unauthorized,5 Concurrent Users 1-5,text,false,,631,225,1,1,http://host.docker.internal:18080/api/notifications,10,0,2
+1798506070298,12,POST /api/auth/login,503,Service Unavailable,5 Concurrent Users 1-5,text,false,,529,279,1,1,http://host.docker.internal:18080/api/auth/login,12,0,3
+1798506070311,9,GET /api/disease-diagnoses,401,Unauthorized,5 Concurrent Users 1-5,text,false,,635,229,1,1,http://host.docker.internal:18080/api/disease-diagnoses,9,0,4
+1798506070321,9,GET /api/alerts,401,Unauthorized,5 Concurrent Users 1-5,text,false,,624,218,1,1,http://host.docker.internal:18080/api/alerts,9,0,2
+1798506070330,9,GET /api/notifications,401,Unauthorized,5 Concurrent Users 1-5,text,false,,631,225,1,1,http://host.docker.internal:18080/api/notifications,9,0,3
