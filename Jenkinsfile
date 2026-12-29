@@ -51,7 +51,7 @@ pipeline {
             }
         }
 
-        stage('3. Automated Testing & JaCoCo Coverage') {
+        stage('3. Microservice Tests') {
             parallel {
                 stage('Discovery Service Tests') {
                     steps { dir('backend') { sh 'mvn -B -pl discovery-service test' } }
