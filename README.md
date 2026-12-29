@@ -11,6 +11,10 @@
 
 SmartOlive is a mobile and microservice platform for olive growers. The farmer photographs a leaf, a fruit or a tree. A YOLO11n detector looks for seven diseases and pests, and an agronomist confirms, corrects or rejects the result. No treatment alert is created without that human decision.
 
+## Demo Video
+
+[Watch the SmartOlive demo](./assets/final.mov)
+
 ## Why SmartOlive?
 
 Most tools for olive diseases stop at the prediction of a model. SmartOlive adds what comes before and after it.
