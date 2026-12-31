@@ -51,25 +51,17 @@ pipeline {
             }
         }
 
-        stage('3. Microservice Tests') {
+        stage('3. Tests par service') {
             parallel {
-                stage('Discovery Service Tests') {
-                    steps { dir('backend') { sh 'mvn -B -pl discovery-service test' } }
-                    post { always { junit allowEmptyResults: true, testResults: 'backend/discovery-service/target/surefire-reports/*.xml' } }
+                stage('Discovery + API Gateway') {
+                    steps { dir('backend') { sh 'mvn -B -pl discovery-service,api-gateway test' } }
+                    post { always { junit allowEmptyResults: true, testResults: 'backend/discovery-service/target/surefire-reports/*.xml,backend/api-gateway/target/surefire-reports/*.xml' } }
                 }
-                stage('API Gateway Tests') {
-                    steps { dir('backend') { sh 'mvn -B -pl api-gateway test' } }
-                    post { always { junit allowEmptyResults: true, testResults: 'backend/api-gateway/target/surefire-reports/*.xml' } }
+                stage('Auth + Plant Image') {
+                    steps { dir('backend') { sh 'mvn -B -pl auth-service,plant-image-service test' } }
+                    post { always { junit allowEmptyResults: true, testResults: 'backend/auth-service/target/surefire-reports/*.xml,backend/plant-image-service/target/surefire-reports/*.xml' } }
                 }
-                stage('Auth Service Tests') {
-                    steps { dir('backend') { sh 'mvn -B -pl auth-service test' } }
-                    post { always { junit allowEmptyResults: true, testResults: 'backend/auth-service/target/surefire-reports/*.xml' } }
-                }
-                stage('Plant Image Service Tests') {
-                    steps { dir('backend') { sh 'mvn -B -pl plant-image-service test' } }
-                    post { always { junit allowEmptyResults: true, testResults: 'backend/plant-image-service/target/surefire-reports/*.xml' } }
-                }
-                stage('Disease Diagnosis Service Tests') {
+                stage('Disease Diagnosis') {
                     steps {
                         dir('backend') {
                             sh "mvn -B -pl disease-diagnosis-service test '-Dtest=!DiagnosisWorkflowIntegrationTest'"
@@ -88,23 +80,15 @@ pipeline {
                     }
                     post { always { junit allowEmptyResults: true, testResults: 'backend/disease-diagnosis-service/target/surefire-reports/*.xml' } }
                 }
-                stage('Agronomist Review Service Tests') {
-                    steps { dir('backend') { sh 'mvn -B -pl agronomist-review-service test' } }
-                    post { always { junit allowEmptyResults: true, testResults: 'backend/agronomist-review-service/target/surefire-reports/*.xml' } }
+                stage('Agronomist Review + Plant Health Alert') {
+                    steps { dir('backend') { sh 'mvn -B -pl agronomist-review-service,plant-health-alert-service test' } }
+                    post { always { junit allowEmptyResults: true, testResults: 'backend/agronomist-review-service/target/surefire-reports/*.xml,backend/plant-health-alert-service/target/surefire-reports/*.xml' } }
                 }
-                stage('Plant Health Alert Service Tests') {
-                    steps { dir('backend') { sh 'mvn -B -pl plant-health-alert-service test' } }
-                    post { always { junit allowEmptyResults: true, testResults: 'backend/plant-health-alert-service/target/surefire-reports/*.xml' } }
+                stage('Notification + Dataset') {
+                    steps { dir('backend') { sh 'mvn -B -pl notification-service,dataset-service test' } }
+                    post { always { junit allowEmptyResults: true, testResults: 'backend/notification-service/target/surefire-reports/*.xml,backend/dataset-service/target/surefire-reports/*.xml' } }
                 }
-                stage('Notification Service Tests') {
-                    steps { dir('backend') { sh 'mvn -B -pl notification-service test' } }
-                    post { always { junit allowEmptyResults: true, testResults: 'backend/notification-service/target/surefire-reports/*.xml' } }
-                }
-                stage('Dataset Service Tests') {
-                    steps { dir('backend') { sh 'mvn -B -pl dataset-service test' } }
-                    post { always { junit allowEmptyResults: true, testResults: 'backend/dataset-service/target/surefire-reports/*.xml' } }
-                }
-                stage('Python AI Worker Tests (Pytest)') {
+                stage('Python AI Worker Tests') {
                     steps {
                         dir('ai-worker') {
                             sh '''
@@ -119,7 +103,7 @@ pipeline {
                     }
                     post { always { junit allowEmptyResults: true, testResults: 'ai-worker/pytest-report.xml' } }
                 }
-                stage('Flutter Mobile Unit & Widget Tests') {
+                stage('Flutter Mobile Tests') {
                     steps {
                         dir('mobile') {
                             sh '''
