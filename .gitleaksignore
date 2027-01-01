@@ -1,0 +1,9 @@
+838e4b3d17bbac89e62b6129f015f74a7dec7bb5:backend/auth-service/src/test/java/com/olive/platform/auth/controller/AuthSecurityValidationTest.java:generic-api-key:143
+818be79af760ac202dba51e05b3c4ded99a5243a:.env.example:generic-api-key:6
+818be79af760ac202dba51e05b3c4ded99a5243a:backend/agronomist-review-service/src/test/resources/application-test.yml:generic-api-key:20
+818be79af760ac202dba51e05b3c4ded99a5243a:backend/auth-service/src/test/resources/application-test.yml:generic-api-key:20
+818be79af760ac202dba51e05b3c4ded99a5243a:backend/dataset-service/src/test/resources/application-test.yml:generic-api-key:20
+818be79af760ac202dba51e05b3c4ded99a5243a:backend/disease-diagnosis-service/src/test/resources/application-test.yml:generic-api-key:20
+818be79af760ac202dba51e05b3c4ded99a5243a:backend/notification-service/src/test/resources/application-test.yml:generic-api-key:20
+818be79af760ac202dba51e05b3c4ded99a5243a:backend/plant-health-alert-service/src/test/resources/application-test.yml:generic-api-key:20
+818be79af760ac202dba51e05b3c4ded99a5243a:backend/plant-image-service/src/test/resources/application-test.yml:generic-api-key:20
