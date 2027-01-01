@@ -19,7 +19,8 @@ case "$ACTION" in
     fi
 
     echo "[DEPLOY] Starting deployment for release tag=${TARGET_TAG}"
-    docker compose up -d --build
+    # Images were built and scanned by the per-service pipeline branches.
+    docker compose up -d --no-build
 
     echo "[DEPLOY] Waiting for API Gateway health..."
     for i in $(seq 1 30); do

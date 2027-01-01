@@ -9,7 +9,7 @@ RUN apt-get update \
        -o /usr/local/lib/docker/cli-plugins/docker-compose \
     && chmod +x /usr/local/lib/docker/cli-plugins/docker-compose \
     && usermod -aG root jenkins \
-    && jenkins-plugin-cli --plugins sonar \
+    && jenkins-plugin-cli --plugins sonar lockable-resources \
     && rm -rf /var/lib/apt/lists/*
 
 USER jenkins

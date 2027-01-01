@@ -13,6 +13,87 @@ def publishGitHubCommitStatus(String status, String message) {
         echo "GitHub commit status was not published: ${err.getMessage()}"
     }
 }
+
+def runJavaServiceBranch(String service, boolean deployLocal) {
+    stage('Build (tests)') {
+        try {
+            lock(resource: 'smartolive-heavy') {
+                dir('backend') {
+                    sh "mvn -B -pl ${service} -am test"
+                }
+            }
+        } finally {
+            junit allowEmptyResults: true,
+                testResults: "backend/${service}/target/surefire-reports/*.xml"
+        }
+    }
+    stage('Image') {
+        lock(resource: 'smartolive-heavy') {
+            sh "docker compose build ${service}"
+        }
+    }
+    stage('Deploy (local test)') {
+        if (deployLocal) {
+            lock(resource: 'smartolive-heavy') {
+                sh "docker compose up -d --no-build ${service}"
+            }
+        } else {
+            echo "Local deployment disabled for ${service}"
+        }
+    }
+}
+
+def runWorkerBranch(boolean deployLocal) {
+    stage('Tests') {
+        try {
+            lock(resource: 'smartolive-heavy') {
+                dir('ai-worker') {
+                    sh '''
+                        python3 -m venv .venv
+                        . .venv/bin/activate
+                        python -m pip install -r requirements.txt
+                        bash scripts/generate_proto.sh
+                        PYTHONPATH=. python -m pytest -v --junitxml=pytest-report.xml tests
+                    '''
+                }
+            }
+        } finally {
+            junit allowEmptyResults: true, testResults: 'ai-worker/pytest-report.xml'
+        }
+    }
+    stage('Image') {
+        lock(resource: 'smartolive-heavy') {
+            sh 'docker compose build disease-inference-worker'
+        }
+    }
+    stage('Deploy (local test)') {
+        if (deployLocal) {
+            lock(resource: 'smartolive-heavy') {
+                sh 'docker compose up -d --no-build disease-inference-worker'
+            }
+        } else {
+            echo 'Local deployment disabled for AI inference worker'
+        }
+    }
+}
+
+def runFlutterTests() {
+    stage('Build (tests)') {
+        lock(resource: 'smartolive-heavy') {
+            dir('mobile') {
+                sh '''
+                    if ! command -v flutter >/dev/null 2>&1; then
+                        echo "ERROR: Flutter SDK is not installed on this Jenkins agent; mobile tests cannot run."
+                        exit 1
+                    fi
+                    flutter pub get
+                    flutter test
+                '''
+            }
+        }
+    }
+}
+
 pipeline {
     agent any
 
@@ -20,17 +101,19 @@ pipeline {
         timestamps()
         buildDiscarder(logRotator(numToKeepStr: '20'))
         disableConcurrentBuilds()
-        timeout(time: 45, unit: 'MINUTES')
+        timeout(time: 180, unit: 'MINUTES')
     }
 
     environment {
         MAVEN_OPTS = '-Xmx1536m'
         IMAGE_TAG = "${(env.BRANCH_NAME ?: env.GIT_BRANCH ?: 'manual').replaceAll('[^a-zA-Z0-9._-]', '-')}-${env.BUILD_NUMBER ?: '0'}"
         DOCKER_REGISTRY = "${env.DOCKER_REGISTRY ?: 'local'}"
-        SONAR_ENABLED = "${env.SONAR_ENABLED ?: 'true'}"
-        TRIVY_ENABLED = "${env.TRIVY_ENABLED ?: 'true'}"
-        DEPLOY_STAGING = "${env.DEPLOY_STAGING ?: 'false'}"
-        BUILD_DOCKER_IMAGES = "${env.BUILD_DOCKER_IMAGES ?: 'false'}"
+    }
+
+    parameters {
+        booleanParam(name: 'DEPLOY_LOCAL', defaultValue: false, description: 'Deploy passing service branches to the local Docker test environment')
+        booleanParam(name: 'RUN_FLUTTER', defaultValue: false, description: 'Run Flutter tests and build the Android APK')
+        booleanParam(name: 'DEPLOY_STAGING', defaultValue: false, description: 'Deploy the full stack to staging after approval')
     }
 
     stages {
@@ -43,94 +126,55 @@ pipeline {
             }
         }
 
-        stage('2. Build & Compile (Java + Protobuf)') {
+        stage('2. Build, Image & Deploy par service') {
             steps {
-                dir('backend') {
-                    sh 'mvn -B clean test-compile'
-                }
-            }
-        }
-
-        stage('3. Tests par service') {
-            parallel {
-                stage('Discovery + API Gateway') {
-                    steps { dir('backend') { sh 'mvn -B -pl discovery-service,api-gateway test' } }
-                    post { always { junit allowEmptyResults: true, testResults: 'backend/discovery-service/target/surefire-reports/*.xml,backend/api-gateway/target/surefire-reports/*.xml' } }
-                }
-                stage('Auth + Plant Image') {
-                    steps { dir('backend') { sh 'mvn -B -pl auth-service,plant-image-service test' } }
-                    post { always { junit allowEmptyResults: true, testResults: 'backend/auth-service/target/surefire-reports/*.xml,backend/plant-image-service/target/surefire-reports/*.xml' } }
-                }
-                stage('Disease Diagnosis') {
-                    steps {
-                        dir('backend') {
-                            sh "mvn -B -pl disease-diagnosis-service test '-Dtest=!DiagnosisWorkflowIntegrationTest'"
-                            script {
-                                def integrationExit = sh(
-                                    script: 'timeout --signal=TERM --kill-after=10s 5m mvn -B -pl disease-diagnosis-service -Dtest=DiagnosisWorkflowIntegrationTest test',
-                                    returnStatus: true
-                                )
-                                if (integrationExit == 124 || integrationExit == 137) {
-                                    echo 'SKIPPED DiagnosisWorkflowIntegrationTest: exceeded the 5-minute limit.'
-                                } else if (integrationExit != 0) {
-                                    error("DiagnosisWorkflowIntegrationTest failed with exit code ${integrationExit}.")
+                script {
+                    def branches = [:]
+                    def services = [
+                        'discovery-service', 'api-gateway', 'auth-service',
+                        'plant-image-service', 'disease-diagnosis-service',
+                        'agronomist-review-service', 'plant-health-alert-service',
+                        'notification-service', 'dataset-service'
+                    ]
+                    services.each { serviceName ->
+                        def svc = serviceName
+                        branches[svc] = {
+                            stage(svc) {
+                                runJavaServiceBranch(svc, params.DEPLOY_LOCAL)
+                            }
+                        }
+                    }
+                    branches['disease-inference-worker'] = {
+                        stage('disease-inference-worker') {
+                            runWorkerBranch(params.DEPLOY_LOCAL)
+                        }
+                    }
+                    branches['mobile (Flutter)'] = {
+                        stage('mobile (Flutter)') {
+                            if (params.RUN_FLUTTER) {
+                                runFlutterTests()
+                            } else {
+                                catchError(buildResult: 'SUCCESS', stageResult: 'NOT_BUILT', message: 'RUN_FLUTTER=false; Flutter tests skipped') {
+                                    error('Flutter tests skipped because RUN_FLUTTER=false')
                                 }
                             }
                         }
                     }
-                    post { always { junit allowEmptyResults: true, testResults: 'backend/disease-diagnosis-service/target/surefire-reports/*.xml' } }
-                }
-                stage('Agronomist Review + Plant Health Alert') {
-                    steps { dir('backend') { sh 'mvn -B -pl agronomist-review-service,plant-health-alert-service test' } }
-                    post { always { junit allowEmptyResults: true, testResults: 'backend/agronomist-review-service/target/surefire-reports/*.xml,backend/plant-health-alert-service/target/surefire-reports/*.xml' } }
-                }
-                stage('Notification + Dataset') {
-                    steps { dir('backend') { sh 'mvn -B -pl notification-service,dataset-service test' } }
-                    post { always { junit allowEmptyResults: true, testResults: 'backend/notification-service/target/surefire-reports/*.xml,backend/dataset-service/target/surefire-reports/*.xml' } }
-                }
-                stage('Python AI Worker Tests') {
-                    steps {
-                        dir('ai-worker') {
-                            sh '''
-                                python3 -m venv .venv
-                                . .venv/bin/activate
-                                python -m pip install --upgrade pip
-                                python -m pip install -r requirements.txt
-                                bash scripts/generate_proto.sh
-                                PYTHONPATH=. python -m pytest -v --junitxml=pytest-report.xml tests
-                            '''
-                        }
-                    }
-                    post { always { junit allowEmptyResults: true, testResults: 'ai-worker/pytest-report.xml' } }
-                }
-                stage('Flutter Mobile Tests') {
-                    steps {
-                        dir('mobile') {
-                            sh '''
-                                if command -v flutter >/dev/null 2>&1; then
-                                    flutter pub get
-                                    flutter test
-                                else
-                                    echo "Flutter SDK not installed on this Jenkins agent; skipping mobile tests"
-                                fi
-                            '''
-                        }
-                    }
+                    parallel branches
                 }
             }
         }
-        stage('4. SonarQube Analysis & Quality Gate') {
-            when {
-                expression { env.SONAR_ENABLED == 'true' }
-            }
+        stage('3. SonarQube Analysis & Quality Gate') {
             steps {
-                dir('backend') {
-                    withSonarQubeEnv('SonarQube') {
-                        sh '''
-                            mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
-                                -Dsonar.projectKey=olive-disease-platform \
-                                -Dsonar.projectVersion=${IMAGE_TAG}
-                        '''
+                lock(resource: 'smartolive-heavy') {
+                    dir('backend') {
+                        withSonarQubeEnv('SonarQube') {
+                            sh '''
+                                mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
+                                    -Dsonar.projectKey=olive-disease-platform \
+                                    -Dsonar.projectVersion=${IMAGE_TAG}
+                            '''
+                        }
                     }
                 }
                 timeout(time: 10, unit: 'MINUTES') {
@@ -139,29 +183,35 @@ pipeline {
             }
         }
 
-        stage('5. Package Backend & Build Docker Images') {
-            when {
-                expression { env.BUILD_DOCKER_IMAGES == 'true' }
-            }
+        stage('4. Validate Compose Configuration') {
             steps {
-                dir('backend') {
-                    sh 'mvn -B package -DskipTests'
-                }
                 sh 'docker compose config -q'
-                sh 'docker compose build'
             }
         }
 
-        stage('6. Container & Filesystem Security Scan (Trivy)') {
-            when {
-                expression { env.TRIVY_ENABLED == 'true' }
-            }
+        stage('5. Container & Filesystem Security Scan (Trivy)') {
             steps {
-                sh 'bash tests/security/run_security_audit.sh --ci'
+                lock(resource: 'smartolive-heavy') {
+                    sh '''
+                        bash tests/security/run_security_audit.sh --ci
+                        docker run --rm \\
+                            -v smartolive-trivy-cache:/root/.cache/trivy \\
+                            -v "$PWD:/src:ro" \\
+                            aquasec/trivy:0.58.2 fs --exit-code 1 \\
+                            --scanners vuln,secret,misconfig --severity CRITICAL,HIGH /src
+                        for svc in discovery-service api-gateway auth-service plant-image-service disease-diagnosis-service agronomist-review-service plant-health-alert-service notification-service dataset-service disease-inference-worker; do
+                            docker run --rm \\
+                                -v smartolive-trivy-cache:/root/.cache/trivy \\
+                                -v /var/run/docker.sock:/var/run/docker.sock \\
+                                aquasec/trivy:0.58.2 image --exit-code 1 \\
+                                --severity CRITICAL,HIGH "app-${svc}:latest"
+                        done
+                    '''
+                }
             }
         }
 
-        stage('7. Publish Versioned Images to Registry') {
+        stage('6. Publish Versioned Images to Registry') {
             when {
                 expression { env.DOCKER_REGISTRY != 'local' }
             }
@@ -187,36 +237,46 @@ pipeline {
             }
         }
 
-        stage('8. Deploy Staging & Smoke / E2E Tests (with Rollback)') {
+        stage('7. Release Approval & Android APK Build') {
             when {
-                expression { env.DEPLOY_STAGING == 'true' }
+                allOf {
+                    branch 'main'
+                    expression { params.RUN_FLUTTER }
+                }
             }
             steps {
-                sh '''
-                    bash infrastructure/scripts/deploy-and-rollback.sh deploy "${IMAGE_TAG}"
-                    if ! bash tests/e2e/run_e2e_smoke_and_security.sh http://localhost:8080; then
-                        echo "Smoke & E2E tests FAILED -> initiating automatic rollback!"
-                        bash infrastructure/scripts/deploy-and-rollback.sh rollback
-                        exit 1
-                    fi
-                '''
-            }
-        }
-
-        stage('9. Release Approval & Android APK Build') {
-            when {
-                branch 'main'
-            }
-            steps {
-                input message: "Approuver la mise en production de la version ${IMAGE_TAG} ?", ok: 'Valider Release'
+                input message: "Approuver la release ${IMAGE_TAG} après les contrôles qualité et sécurité ?", ok: 'Valider Release'
                 dir('mobile') {
                     sh '''
-                        if command -v flutter >/dev/null 2>&1; then
-                            flutter build apk --release
+                        if ! command -v flutter >/dev/null 2>&1; then
+                            echo "ERROR: Flutter SDK is not installed; APK build cannot run."
+                            exit 1
                         fi
+                        flutter build apk --release
                     '''
                 }
                 archiveArtifacts artifacts: 'mobile/build/app/outputs/flutter-apk/app-release.apk', allowEmptyArchive: true
+            }
+        }
+
+        stage('8. Deploy Staging & Smoke / E2E Tests (with Rollback)') {
+            when {
+                allOf {
+                    branch 'main'
+                    expression { params.DEPLOY_STAGING }
+                }
+            }
+            steps {
+                lock(resource: 'smartolive-heavy') {
+                    sh '''
+                        bash infrastructure/scripts/deploy-and-rollback.sh deploy "${IMAGE_TAG}"
+                        if ! bash tests/e2e/run_e2e_smoke_and_security.sh http://localhost:8080; then
+                            echo "Smoke & E2E tests FAILED -> initiating automatic rollback!"
+                            bash infrastructure/scripts/deploy-and-rollback.sh rollback
+                            exit 1
+                        fi
+                    '''
+                }
             }
         }
     }
