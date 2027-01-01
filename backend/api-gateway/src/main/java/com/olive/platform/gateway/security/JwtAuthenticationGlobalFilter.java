@@ -100,7 +100,7 @@ public class JwtAuthenticationGlobalFilter implements GlobalFilter, Ordered {
 
         // Always strip untrusted client-supplied identity headers
         ServerHttpRequest sanitizedRequest = request.mutate()
-                .headers(headers -> UNTRUSTED_IDENTITY_HEADERS.forEach(headers::remove))
+                .headers(headers -> UNTRUSTED_IDENTITY_HEADERS.forEach(headerName -> headers.remove(headerName)))
                 .header(CORRELATION_HEADER, correlationId)
                 .build();
 

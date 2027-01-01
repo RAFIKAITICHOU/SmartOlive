@@ -20,122 +20,76 @@ def withJwtSecret(Closure body) {
     }
 }
 
-def runJavaServiceBranch(String service, boolean deployLocal) {
-    stage('Build (tests)') {
-        try {
-            lock(resource: 'smartolive-heavy') {
-                dir('backend') {
-                    sh "mvn -B -pl ${service} -am package"
-                }
-            }
-        } finally {
-            junit allowEmptyResults: true,
-                testResults: "backend/${service}/target/surefire-reports/*.xml"
-        }
-    }
-    stage('Image') {
+def runJavaServiceTests(String service) {
+    try {
         lock(resource: 'smartolive-heavy') {
-            withJwtSecret {
-                sh """
-                    if docker image inspect 'app-${service}:latest' >/dev/null 2>&1; then
-                        docker tag 'app-${service}:latest' 'app-${service}:previous'
-                    fi
-                    docker compose -p smartolive build '${service}'
-                """
+            dir('backend') {
+                sh "mvn -B -pl ${service} -am package"
             }
         }
+    } finally {
+        junit allowEmptyResults: true,
+            testResults: "backend/${service}/target/surefire-reports/*.xml"
     }
-    if (deployLocal) {
-        stage('Deploy') {
-            try {
-                lock(resource: 'smartolive-heavy') {
-                    withJwtSecret {
-                        sh "docker compose -p smartolive up -d --no-build --no-deps '${service}'"
-                    }
-                }
-                writeFile file: ".rollback/${env.BUILD_NUMBER}/${service}", text: 'deployed\n'
-            } catch (deployError) {
-                try {
-                    lock(resource: 'smartolive-heavy') {
-                        withJwtSecret {
-                            sh """
-                                if docker image inspect 'app-${service}:previous' >/dev/null 2>&1; then
-                                    docker tag 'app-${service}:previous' 'app-${service}:latest'
-                                    docker compose -p smartolive up -d --no-build --no-deps '${service}'
-                                else
-                                    echo 'No prior image available to roll back ${service}.'
-                                fi
-                            """
-                        }
-                    }
-                } catch (rollbackError) {
-                    echo "Rollback of ${service} also failed: ${rollbackError.getMessage()}"
-                }
-                throw deployError
+}
+
+def runWorkerTests() {
+    try {
+        lock(resource: 'smartolive-heavy') {
+            dir('ai-worker') {
+                sh '''
+                    python3 -m venv .venv
+                    . .venv/bin/activate
+                    python -m pip install -r requirements.txt
+                    bash scripts/generate_proto.sh
+                    PYTHONPATH=. python -m pytest -v --junitxml=pytest-report.xml tests
+                '''
             }
+        }
+    } finally {
+        junit allowEmptyResults: true, testResults: 'ai-worker/pytest-report.xml'
+    }
+}
+
+def buildServiceImage(String service) {
+    lock(resource: 'smartolive-heavy') {
+        withJwtSecret {
+            sh """
+                if docker image inspect 'app-${service}:latest' >/dev/null 2>&1; then
+                    docker tag 'app-${service}:latest' 'app-${service}:previous'
+                fi
+                docker compose -p smartolive build '${service}'
+            """
         }
     }
 }
 
-def runWorkerBranch(boolean deployLocal) {
-    stage('Tests') {
-        try {
-            lock(resource: 'smartolive-heavy') {
-                dir('ai-worker') {
-                    sh '''
-                        python3 -m venv .venv
-                        . .venv/bin/activate
-                        python -m pip install -r requirements.txt
-                        bash scripts/generate_proto.sh
-                        PYTHONPATH=. python -m pytest -v --junitxml=pytest-report.xml tests
-                    '''
-                }
-            }
-        } finally {
-            junit allowEmptyResults: true, testResults: 'ai-worker/pytest-report.xml'
-        }
-    }
-    stage('Image') {
+def deployService(String service) {
+    try {
         lock(resource: 'smartolive-heavy') {
             withJwtSecret {
-                sh '''
-                    if docker image inspect app-disease-inference-worker:latest >/dev/null 2>&1; then
-                        docker tag app-disease-inference-worker:latest app-disease-inference-worker:previous
-                    fi
-                    docker compose -p smartolive build disease-inference-worker
-                '''
+                sh "docker compose -p smartolive up -d --no-build --no-deps '${service}'"
             }
         }
-    }
-    if (deployLocal) {
-        stage('Deploy') {
-            try {
-                lock(resource: 'smartolive-heavy') {
-                    withJwtSecret {
-                        sh 'docker compose -p smartolive up -d --no-build --no-deps disease-inference-worker'
-                    }
+        writeFile file: ".rollback/${env.BUILD_NUMBER}/${service}", text: 'deployed\n'
+    } catch (deployError) {
+        try {
+            lock(resource: 'smartolive-heavy') {
+                withJwtSecret {
+                    sh """
+                        if docker image inspect 'app-${service}:previous' >/dev/null 2>&1; then
+                            docker tag 'app-${service}:previous' 'app-${service}:latest'
+                            docker compose -p smartolive up -d --no-build --no-deps '${service}'
+                        else
+                            echo 'No prior image available to roll back ${service}.'
+                        fi
+                    """
                 }
-                writeFile file: ".rollback/${env.BUILD_NUMBER}/disease-inference-worker", text: 'deployed\n'
-            } catch (deployError) {
-                try {
-                    lock(resource: 'smartolive-heavy') {
-                        withJwtSecret {
-                            sh '''
-                                if docker image inspect app-disease-inference-worker:previous >/dev/null 2>&1; then
-                                    docker tag app-disease-inference-worker:previous app-disease-inference-worker:latest
-                                    docker compose -p smartolive up -d --no-build --no-deps disease-inference-worker
-                                else
-                                    echo 'No prior AI worker image available to roll back.'
-                                fi
-                            '''
-                        }
-                    }
-                } catch (rollbackError) {
-                    echo "Rollback of AI worker also failed: ${rollbackError.getMessage()}"
-                }
-                throw deployError
             }
+        } catch (rollbackError) {
+            echo "Rollback of ${service} also failed: ${rollbackError.getMessage()}"
         }
+        throw deployError
     }
 }
 
@@ -143,6 +97,7 @@ pipeline {
     agent any
 
     options {
+        skipDefaultCheckout(true)
         timestamps()
         buildDiscarder(logRotator(numToKeepStr: '20'))
         disableConcurrentBuilds()
@@ -221,7 +176,7 @@ pipeline {
             }
         }
 
-        stage('5. Build, Image & Deploy par service') {
+        stage('5. Build & Test par service') {
             steps {
                 script {
                     def branches = [:]
@@ -235,13 +190,13 @@ pipeline {
                         def svc = serviceName
                         branches[svc] = {
                             stage(svc) {
-                                runJavaServiceBranch(svc, params.DEPLOY_LOCAL)
+                                runJavaServiceTests(svc)
                             }
                         }
                     }
                     branches['disease-inference-worker'] = {
                         stage('disease-inference-worker') {
-                            runWorkerBranch(params.DEPLOY_LOCAL)
+                            runWorkerTests()
                         }
                     }
                     branches.failFast = false
@@ -249,21 +204,26 @@ pipeline {
                 }
             }
         }
-        stage('6. SonarQube (Quality Gate)') {
+        stage('6. Build Images par service') {
             steps {
-                lock(resource: 'smartolive-heavy') {
-                    dir('backend') {
-                        withSonarQubeEnv('SonarQube') {
-                            sh '''
-                                mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
-                                    -Dsonar.projectKey=olive-disease-platform \
-                                    -Dsonar.projectVersion=${IMAGE_TAG}
-                            '''
+                script {
+                    def branches = [:]
+                    def services = [
+                        'discovery-service', 'api-gateway', 'auth-service',
+                        'plant-image-service', 'disease-diagnosis-service',
+                        'agronomist-review-service', 'plant-health-alert-service',
+                        'notification-service', 'dataset-service', 'disease-inference-worker'
+                    ]
+                    services.each { serviceName ->
+                        def svc = serviceName
+                        branches[svc] = {
+                            stage(svc) {
+                                buildServiceImage(svc)
+                            }
                         }
                     }
-                }
-                timeout(time: 10, unit: 'MINUTES') {
-                    waitForQualityGate abortPipeline: true
+                    branches.failFast = false
+                    parallel branches
                 }
             }
         }
@@ -328,7 +288,53 @@ pipeline {
             }
         }
 
-        stage('8. Final Verification (health checks)') {
+        stage('8. SonarQube (Quality Gate)') {
+            steps {
+                lock(resource: 'smartolive-heavy') {
+                    dir('backend') {
+                        withSonarQubeEnv('SonarQube') {
+                            sh '''
+                                mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
+                                    -Dsonar.projectKey=olive-disease-platform \
+                                    -Dsonar.projectVersion=${IMAGE_TAG}
+                            '''
+                        }
+                    }
+                }
+                timeout(time: 10, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: true
+                }
+            }
+        }
+
+        stage('9. Deploy par service') {
+            when {
+                expression { params.DEPLOY_LOCAL }
+            }
+            steps {
+                script {
+                    def branches = [:]
+                    def services = [
+                        'discovery-service', 'api-gateway', 'auth-service',
+                        'plant-image-service', 'disease-diagnosis-service',
+                        'agronomist-review-service', 'plant-health-alert-service',
+                        'notification-service', 'dataset-service', 'disease-inference-worker'
+                    ]
+                    services.each { serviceName ->
+                        def svc = serviceName
+                        branches[svc] = {
+                            stage(svc) {
+                                deployService(svc)
+                            }
+                        }
+                    }
+                    branches.failFast = false
+                    parallel branches
+                }
+            }
+        }
+
+        stage('10. Final Verification (health checks)') {
             steps {
                 lock(resource: 'smartolive-heavy') {
                     script {
