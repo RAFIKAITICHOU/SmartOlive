@@ -9,34 +9,71 @@
 
 ## Table of Contents
 
-- [Overview](#overview)
-- [Why SmartOlive?](#why-smartolive)
-- [Features](#features)
-- [Software Architecture](#software-architecture)
-- [How a Photo Is Processed](#how-a-photo-is-processed)
-- [The Detection Model](#the-detection-model)
-- [Built With](#built-with)
-- [Technical Stack](#technical-stack)
-- [Project Structure](#project-structure)
-- [Getting Started](#getting-started)
-- [Docker Configuration](#docker-configuration)
-- [Usage](#usage)
-- [Mobile Application](#mobile-application)
-- [Swagger API Documentation](#swagger-api-documentation)
-- [Tests](#tests)
-- [CI/CD Pipeline](#cicd-pipeline)
-- [Monitoring](#monitoring)
-- [Known Limits](#known-limits)
-- [Demo Video](#demo-video)
-- [Contributing](#contributing)
-- [Contributors](#contributors)
-- [Contact](#contact)
-- [Acknowledgments](#acknowledgments)
-- [License](#license)
+- **The project**
+  - [Overview](#overview)
+  - [Built With](#built-with)
+  - [Why SmartOlive?](#why-smartolive)
+  - [Features](#features)
+- **Design**
+  - [Software Architecture](#software-architecture)
+  - [How a Photo Is Processed](#how-a-photo-is-processed)
+  - [The Detection Model](#the-detection-model)
+  - [Project Structure](#project-structure)
+- **Run it**
+  - [Getting Started](#getting-started)
+  - [Usage](#usage)
+  - [Mobile Application](#mobile-application)
+  - [Swagger API Documentation](#swagger-api-documentation)
+  - [Docker Configuration](#docker-configuration)
+- **Quality and operations**
+  - [Tests](#tests)
+  - [CI/CD Pipeline](#cicd-pipeline)
+  - [Monitoring](#monitoring)
+  - [Known Limits](#known-limits)
+- **Demo and team**
+  - [Demo Video](#demo-video)
+  - [Contributing](#contributing)
+  - [Contributors](#contributors)
+  - [Contact](#contact)
+  - [Acknowledgments](#acknowledgments)
+  - [License](#license)
 
 ## Overview
 
 SmartOlive is a mobile and microservice platform for olive growers. The farmer photographs a leaf, a fruit or a tree. A YOLO11n detector looks for seven diseases and pests, and an agronomist confirms, corrects or rejects the result. No treatment alert is created without that human decision.
+
+## Built With
+
+![Java](https://img.shields.io/badge/Java_21-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring_Boot_4.2-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)
+![Flutter](https://img.shields.io/badge/Flutter-02569B?style=for-the-badge&logo=flutter&logoColor=white)
+![Python](https://img.shields.io/badge/Python_3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL_16-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
+![RabbitMQ](https://img.shields.io/badge/RabbitMQ-FF6600?style=for-the-badge&logo=rabbitmq&logoColor=white)
+![MinIO](https://img.shields.io/badge/MinIO-C72E49?style=for-the-badge&logo=minio&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
+![Jenkins](https://img.shields.io/badge/Jenkins-D24939?style=for-the-badge&logo=jenkins&logoColor=white)
+![Prometheus](https://img.shields.io/badge/Prometheus-E6522C?style=for-the-badge&logo=prometheus&logoColor=white)
+![Grafana](https://img.shields.io/badge/Grafana-F46800?style=for-the-badge&logo=grafana&logoColor=white)
+
+### Backend
+- Java 21, Spring Boot 4.2.1, Spring Cloud 2026.0.1 (Gateway, Eureka)
+- Spring Security with JWT, Resilience4j 2.2
+- PostgreSQL 16 with Flyway, RabbitMQ 3.13, MinIO
+- gRPC 1.68 and Protocol Buffers, Maven 3.9+
+
+### AI Worker
+- Python 3.12, PyTorch (CPU), Ultralytics YOLO11
+- gRPC server, FastAPI for health and metrics
+
+### Mobile Application
+- Flutter 3.24+, Dart 3.5+
+- Riverpod, Dio, Flutter Secure Storage, Image Picker
+
+### DevOps
+- Docker Compose, Jenkins, SonarQube, Trivy
+- Prometheus and Grafana, Postman, Apache JMeter
 
 ## Why SmartOlive?
 
@@ -163,41 +200,6 @@ sequenceDiagram
 
 Olive fly and psyllid are the weak classes. The test photos come from the web, not from an orchard. See [`ai-worker/weights/MODEL_CARD.md`](./ai-worker/weights/MODEL_CARD.md) for the results per class. Training and evaluation code: [OLV-Smart](https://github.com/LayhiRayan/OLV-Smart).
 
-## Built With
-
-![Java](https://img.shields.io/badge/Java_21-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)
-![Spring Boot](https://img.shields.io/badge/Spring_Boot_4.2-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)
-![Flutter](https://img.shields.io/badge/Flutter-02569B?style=for-the-badge&logo=flutter&logoColor=white)
-![Python](https://img.shields.io/badge/Python_3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)
-![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL_16-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
-![RabbitMQ](https://img.shields.io/badge/RabbitMQ-FF6600?style=for-the-badge&logo=rabbitmq&logoColor=white)
-![MinIO](https://img.shields.io/badge/MinIO-C72E49?style=for-the-badge&logo=minio&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
-![Jenkins](https://img.shields.io/badge/Jenkins-D24939?style=for-the-badge&logo=jenkins&logoColor=white)
-![Prometheus](https://img.shields.io/badge/Prometheus-E6522C?style=for-the-badge&logo=prometheus&logoColor=white)
-![Grafana](https://img.shields.io/badge/Grafana-F46800?style=for-the-badge&logo=grafana&logoColor=white)
-
-## Technical Stack
-
-### Backend
-- Java 21, Spring Boot 4.2.1, Spring Cloud 2026.0.1 (Gateway, Eureka)
-- Spring Security with JWT, Resilience4j 2.2
-- PostgreSQL 16 with Flyway, RabbitMQ 3.13, MinIO
-- gRPC 1.68 and Protocol Buffers, Maven 3.9+
-
-### AI Worker
-- Python 3.12, PyTorch (CPU), Ultralytics YOLO11
-- gRPC server, FastAPI for health and metrics
-
-### Mobile Application
-- Flutter 3.24+, Dart 3.5+
-- Riverpod, Dio, Flutter Secure Storage, Image Picker
-
-### DevOps
-- Docker Compose, Jenkins, SonarQube, Trivy
-- Prometheus and Grafana, Postman, Apache JMeter
-
 ## Project Structure
 
 ```text
@@ -265,26 +267,6 @@ The business services of the backend share the same layers:
 
    The answer must contain `"backendMode": "yolo11"`. The value `"mock"` means that the weights were not found and that the answers have no diagnostic value.
 
-## Docker Configuration
-
-`docker-compose.yml` starts 13 containers on a private network: PostgreSQL, MinIO, RabbitMQ, the Python worker and the nine Spring Boot applications. `docker-compose.observability.yml` adds Prometheus, Grafana and SonarQube.
-
-```bash
-docker compose ps                                  # state of the containers
-docker compose logs -f disease-inference-worker    # logs of one service
-docker compose down                                # stop everything
-```
-
-The main settings are in `.env`:
-
-| Variable | Role |
-|---|---|
-| `POSTGRES_PASSWORD`, `MINIO_SECRET_KEY`, `RABBITMQ_PASSWORD` | passwords of the infrastructure |
-| `JWT_SECRET` | key that signs the tokens |
-| `APP_ADMIN_EMAIL`, `APP_ADMIN_PASSWORD` | first administrator account |
-| `DIAGNOSIS_ABSTENTION_THRESHOLD` | confidence below which the model abstains (0.45) |
-| `GATEWAY_RATE_LIMIT_MAX_REQUESTS` | requests allowed per minute and per address (120) |
-
 ## Usage
 
 1. The administrator creates an agronomist account in the application.
@@ -335,6 +317,26 @@ To build the Android package: `flutter build apk --release`.
 Swagger UI for all the services is available through the gateway: [http://localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html)
 
 A Postman collection is provided in `tests/postman/`.
+
+## Docker Configuration
+
+`docker-compose.yml` starts 13 containers on a private network: PostgreSQL, MinIO, RabbitMQ, the Python worker and the nine Spring Boot applications. `docker-compose.observability.yml` adds Prometheus, Grafana and SonarQube.
+
+```bash
+docker compose ps                                  # state of the containers
+docker compose logs -f disease-inference-worker    # logs of one service
+docker compose down                                # stop everything
+```
+
+The main settings are in `.env`:
+
+| Variable | Role |
+|---|---|
+| `POSTGRES_PASSWORD`, `MINIO_SECRET_KEY`, `RABBITMQ_PASSWORD` | passwords of the infrastructure |
+| `JWT_SECRET` | key that signs the tokens |
+| `APP_ADMIN_EMAIL`, `APP_ADMIN_PASSWORD` | first administrator account |
+| `DIAGNOSIS_ABSTENTION_THRESHOLD` | confidence below which the model abstains (0.45) |
+| `GATEWAY_RATE_LIMIT_MAX_REQUESTS` | requests allowed per minute and per address (120) |
 
 ## Tests
 
