@@ -1,54 +1,53 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Deployment & Rollback helper for Olive Disease Platform (OLV-2)
-# Usage:
-#   ./infrastructure/scripts/deploy-and-rollback.sh deploy <new-tag>
-#   ./infrastructure/scripts/deploy-and-rollback.sh rollback
+# Local image rollback for the existing SmartOlive Compose project.
+# Each service branch tags its current image as :previous before building :latest.
+# This intentionally never runs `docker compose down`, so databases and brokers stay up.
 
-STATE_FILE=".last-stable-release"
 ACTION="${1:-}"
-TARGET_TAG="${2:-latest}"
+MARKER_DIR="${2:-}"
+SERVICES=(
+  discovery-service api-gateway auth-service plant-image-service
+  disease-diagnosis-service agronomist-review-service plant-health-alert-service
+  notification-service dataset-service disease-inference-worker web-frontend
+)
 
 case "$ACTION" in
-  deploy)
-    if [[ -f "$STATE_FILE" ]]; then
-      cp "$STATE_FILE" "${STATE_FILE}.previous"
-    else
-      echo "initial" > "${STATE_FILE}.previous"
+  rollback)
+    RESTORE_SERVICES=()
+    if [[ -z "$MARKER_DIR" || ! -d "$MARKER_DIR" ]]; then
+      echo "[ROLLBACK] Missing deployment marker directory."
+      exit 1
     fi
-
-    echo "[DEPLOY] Starting deployment for release tag=${TARGET_TAG}"
-    # Images were built and scanned by the per-service pipeline branches.
-    docker compose up -d --no-build
-
-    echo "[DEPLOY] Waiting for API Gateway health..."
-    for i in $(seq 1 30); do
-      if curl -fsS http://localhost:8080/actuator/health | grep -q '"UP"'; then
-        echo "${TARGET_TAG}" > "$STATE_FILE"
-        echo "[DEPLOY] Release ${TARGET_TAG} is healthy."
-        exit 0
+    for marker in "$MARKER_DIR"/*; do
+      [[ -f "$marker" ]] || continue
+      service="${marker##*/}"
+      if [[ ! " ${SERVICES[*]} " == *" ${service} "* ]]; then
+        echo "[ROLLBACK] Ignoring unknown service marker: ${service}"
+        continue
       fi
-      sleep 3
+      image="app-${service}:previous"
+      if docker image inspect "$image" >/dev/null 2>&1; then
+        docker tag "$image" "app-${service}:latest"
+        RESTORE_SERVICES+=("$service")
+      else
+        echo "[ROLLBACK] No saved previous image for ${service}; leaving it unchanged."
+      fi
     done
 
-    echo "[DEPLOY] API Gateway did not become healthy in time."
-    exit 1
-    ;;
-
-  rollback)
-    PREV_TAG="$(cat "${STATE_FILE}.previous" 2>/dev/null || echo "initial")"
-    echo "[ROLLBACK] Reverting stack to last known stable state (${PREV_TAG})..."
-    docker compose down --remove-orphans
-    if command -v git >/dev/null 2>&1 && git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
-      echo "[ROLLBACK] Restarting previous built images from local cache..."
+    if [[ ${#RESTORE_SERVICES[@]} -eq 0 ]]; then
+      echo "[ROLLBACK] No previous service images are available."
+      exit 1
     fi
-    docker compose up -d
-    echo "[ROLLBACK] Rollback complete. Verify with: docker compose ps"
+
+    echo "[ROLLBACK] Restoring local services in Compose project smartolive."
+    docker compose -p smartolive up -d --no-build --no-deps "${RESTORE_SERVICES[@]}"
+    echo "[ROLLBACK] Complete. Infrastructure containers were left running."
     ;;
 
   *)
-    echo "Usage: $0 {deploy <tag>|rollback}"
+    echo "Usage: $0 rollback <deployment-marker-directory>"
     exit 2
     ;;
 esac

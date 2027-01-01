@@ -10,7 +10,10 @@ services:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./infrastructure/postgres/init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql:ro
+      - type: bind
+        source: ${SMARTOLIVE_HOST_PROJECT_DIR:-.}/infrastructure/postgres/init-databases.sql
+        target: /docker-entrypoint-initdb.d/init-databases.sql
+        read_only: true
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-olive_admin}"]
       interval: 10s
@@ -76,7 +79,10 @@ services:
       - "50051:50051"
       - "8000:8000"
     volumes:
-      - ./ai-worker/weights:/app/weights:ro
+      - type: bind
+        source: ${SMARTOLIVE_HOST_PROJECT_DIR:-.}/ai-worker/weights
+        target: /app/weights
+        read_only: true
     depends_on:
       minio:
         condition: service_started
@@ -329,6 +335,17 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+    networks:
+      - olive-net
+
+  web-frontend:
+    image: app-web-frontend:latest
+    build:
+      context: .
+      dockerfile: mobile/Dockerfile.web
+    container_name: olive-web-frontend
+    ports:
+      - "8090:80"
     networks:
       - olive-net
 

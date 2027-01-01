@@ -14,5 +14,6 @@
 | **Sécurité & Qualité** | JaCoCo, SonarQube, Trivy, `run_security_audit.sh` | Couverture `>= 80%`, secrets Git, Dockerfiles non-root, CVE images/dépendances | `sonar-project.properties`, `tests/security/`, `Jenkinsfile` |
 
 ## 2. Politique CI/CD
-- Aucun test n'est désactivé ni contourné.
-- Tout échec de test unitaire/intégration, de couverture JaCoCo/Quality Gate SonarQube, d'audit sécurité Trivy ou de smoke test E2E bloque le déploiement et déclenche le rollback automatique (`infrastructure/scripts/deploy-and-rollback.sh`).
+- Jenkins n'ignore pas les tests Java ou Python. Le test des poids YOLO (`ai-worker/tests/test_yolo_weights.py`) utilise `pytest.importorskip("ultralytics")` et apparaît comme ignoré si `ultralytics` n'est pas installé.
+- Les tests Flutter et la construction de l'APK sont ignorés par défaut (`RUN_FLUTTER=false`) et s'exécutent uniquement si ce paramètre est activé.
+- Un échec de test empêche l'image et le déploiement de ce service. Les branches parallèles continuent ; les services déployés localement par les branches réussies sont restaurés par le rollback de post-actions si le build échoue. Un échec de SonarQube, Trivy ou de la vérification finale fait également échouer le build.

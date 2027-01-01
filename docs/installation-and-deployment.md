@@ -56,18 +56,15 @@ docker compose -f docker-compose.yml -f docker-compose.observability.yml up -d
 ## 5. Activation des poids Deep Learning entraînés
 Déposez vos poids entraînés (ex. `yolo11n_olive.pt`) dans `ai-worker/weights/`. Ce répertoire est monté en lecture seule sur `/app/weights` dans le conteneur `olive-ai-worker`, qui bascule automatiquement du mode déterministe de développement au moteur Ultralytics YOLO11.
 
-## 6. Déploiement staging & Rollback automatique
+## 6. Pipeline Jenkins et rollback local
 
-```bash
-# Déploiement + contrôle de santé API Gateway
-bash infrastructure/scripts/deploy-and-rollback.sh deploy v1.0.0
+Le pipeline Jenkins utilise le projet Compose local `smartolive`. `DEPLOY_LOCAL` est désactivé par défaut ; activez-le pour déployer localement les services qui ont réussi leurs tests. Les étapes Flutter Web et APK restent ignorées tant que `RUN_FLUTTER` n'est pas activé.
 
-# Validation End-to-End automatisée (R01-R06)
-bash tests/e2e/run_e2e_smoke_and_security.sh http://localhost:8080
+Comme Jenkins utilise le socket Docker de l'hôte, `SMARTOLIVE_HOST_PROJECT_DIR` dans le Jenkinsfile doit pointer vers le chemin du dépôt visible par le daemon Docker Desktop. Mettez à jour cette valeur si le dépôt change de chemin.
 
-# En cas d'échec : rollback automatique vers la dernière version stable
-bash infrastructure/scripts/deploy-and-rollback.sh rollback
-```
+Après un échec de vérification, Jenkins restaure les images précédentes des seuls services déployés par ce build. PostgreSQL, RabbitMQ et MinIO ne sont pas arrêtés.
+
+Le script de rollback est appelé par Jenkins avec le dossier de marqueurs du build ; il ne constitue plus une commande de déploiement manuel.
 
 ## 7. Génération de l'APK Android Release
 
