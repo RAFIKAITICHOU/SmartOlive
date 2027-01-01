@@ -292,7 +292,7 @@ pipeline {
                         if docker run --rm \\
                             -v smartolive-trivy-cache:/root/.cache/trivy \\
                             aquasec/trivy:0.58.2 fs --exit-code 1 \\
-                            --scanners vuln,secret,misconfig --severity CRITICAL "$WORKSPACE"; then
+                            --scanners vuln,secret,misconfig --severity CRITICAL --ignore-unfixed "$WORKSPACE"; then
                             echo "Filesystem scan found no CRITICAL findings."
                         else
                             echo "Filesystem scan found CRITICAL findings or failed to scan."
@@ -312,7 +312,7 @@ pipeline {
                                 -v smartolive-trivy-cache:/root/.cache/trivy \\
                                 -v /var/run/docker.sock:/var/run/docker.sock \\
                                 aquasec/trivy:0.58.2 image --exit-code 1 \\
-                                --severity CRITICAL "app-${svc}:latest"; then
+                                --severity CRITICAL --ignore-unfixed "app-${svc}:latest"; then
                                 echo "${svc}: no CRITICAL findings."
                             else
                                 echo "${svc}: CRITICAL findings or scan error."

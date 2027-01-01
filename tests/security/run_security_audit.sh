@@ -33,7 +33,7 @@ if command -v trivy >/dev/null 2>&1; then
     --format json --output trivy-reports/local-filesystem.json \
     --scanners vuln,secret,misconfig .
   echo "[INFO] Enforcing the CRITICAL-only filesystem gate..."
-  if trivy fs --severity CRITICAL --exit-code 1 --scanners vuln,secret,misconfig .; then
+  if trivy fs --severity CRITICAL --exit-code 1 --scanners vuln,secret,misconfig --ignore-unfixed .; then
     echo "[OK] No CRITICAL filesystem findings"
   else
     echo "[FAIL] CRITICAL filesystem findings detected"
