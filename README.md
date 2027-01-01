@@ -7,13 +7,8 @@
 
 *Olive disease diagnosis from a photo, checked by an agronomist.*
 
-## Demo Video
-
-https://github.com/user-attachments/assets/f9384dd8-be37-46c9-9f14-76731fcf9cb5
-
 ## Table of Contents
 
-- [Demo Video](#demo-video)
 - [Overview](#overview)
 - [Why SmartOlive?](#why-smartolive)
 - [Features](#features)
@@ -32,6 +27,7 @@ https://github.com/user-attachments/assets/f9384dd8-be37-46c9-9f14-76731fcf9cb5
 - [CI/CD Pipeline](#cicd-pipeline)
 - [Monitoring](#monitoring)
 - [Known Limits](#known-limits)
+- [Demo Video](#demo-video)
 - [Contributing](#contributing)
 - [Contributors](#contributors)
 - [Contact](#contact)
@@ -400,6 +396,10 @@ Grafana is then on port 3000, Prometheus on port 9090 and SonarQube on port 9002
 - The boxes are returned by the API but not drawn in the application.
 - The model has no "healthy" class: a healthy leaf gives `ABSTAINED`.
 - The platform has not been tested by growers. It supports a decision and does not replace an agronomist.
+
+## Demo Video
+
+https://github.com/user-attachments/assets/f9384dd8-be37-46c9-9f14-76731fcf9cb5
 
 ## Contributing
 
