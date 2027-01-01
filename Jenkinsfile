@@ -19,7 +19,7 @@ def runJavaServiceBranch(String service, boolean deployLocal) {
         try {
             lock(resource: 'smartolive-heavy') {
                 dir('backend') {
-                    sh "mvn -B -pl ${service} -am test"
+                    sh "mvn -B -pl ${service} -am package"
                 }
             }
         } finally {
