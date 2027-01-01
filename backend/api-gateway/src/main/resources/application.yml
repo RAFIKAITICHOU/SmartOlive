@@ -120,7 +120,7 @@ app:
       window-seconds: ${GATEWAY_RATE_LIMIT_WINDOW_SECONDS:60}
   security:
     jwt:
-      secret: ${JWT_SECRET:b2xpdmUtZGlzZWFzZS1wbGF0Zm9ybS1zdXBlci1zZWN1cmUtand0LXNlY3JldC1rZXktMjAyNi1vbHYy}
+      secret: ${JWT_SECRET}
 
 springdoc:
   swagger-ui:

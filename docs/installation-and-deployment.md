@@ -58,9 +58,11 @@ Déposez vos poids entraînés (ex. `yolo11n_olive.pt`) dans `ai-worker/weights/
 
 ## 6. Pipeline Jenkins et rollback local
 
-Le pipeline Jenkins utilise le projet Compose local `smartolive`. `DEPLOY_LOCAL` est désactivé par défaut ; activez-le pour déployer localement les services qui ont réussi leurs tests. Les étapes Flutter Web et APK restent ignorées tant que `RUN_FLUTTER` n'est pas activé.
+Le pipeline Jenkins utilise le projet Compose local `smartolive`. `DEPLOY_LOCAL` est désactivé par défaut ; activez-le pour déployer localement les services qui ont réussi leurs tests.
 
 Comme Jenkins utilise le socket Docker de l'hôte, `SMARTOLIVE_HOST_PROJECT_DIR` dans le Jenkinsfile doit pointer vers le chemin du dépôt visible par le daemon Docker Desktop. Mettez à jour cette valeur si le dépôt change de chemin.
+
+Ajoutez `JWT_SECRET` dans Jenkins comme identifiant **Secret text** `smartolive-jwt-secret`. Le Jenkinsfile ne contient que cet identifiant, jamais la valeur. Pour un lancement local, copiez `.env.example` vers `.env` et remplacez le placeholder ; `.env` reste ignoré par Git.
 
 Après un échec de vérification, Jenkins restaure les images précédentes des seuls services déployés par ce build. PostgreSQL, RabbitMQ et MinIO ne sont pas arrêtés.
 

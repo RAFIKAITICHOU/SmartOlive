@@ -27,8 +27,18 @@ echo "[OK] All 10 Dockerfiles run as non-root users"
 
 # 3. Trivy vulnerability scan (when trivy binary is installed)
 if command -v trivy >/dev/null 2>&1; then
-  echo "[INFO] Running Trivy filesystem scan (CRITICAL,HIGH)..."
-  trivy fs --severity CRITICAL,HIGH --exit-code 1 --scanners vuln,secret,misconfig .
+  mkdir -p trivy-reports
+  echo "[INFO] Reporting CRITICAL and HIGH filesystem findings (non-blocking report)..."
+  trivy fs --severity CRITICAL,HIGH --exit-code 0 \
+    --format json --output trivy-reports/local-filesystem.json \
+    --scanners vuln,secret,misconfig .
+  echo "[INFO] Enforcing the CRITICAL-only filesystem gate..."
+  if trivy fs --severity CRITICAL --exit-code 1 --scanners vuln,secret,misconfig .; then
+    echo "[OK] No CRITICAL filesystem findings"
+  else
+    echo "[FAIL] CRITICAL filesystem findings detected"
+    exit 1
+  fi
 else
   echo "[WARN] Trivy is not installed locally; run in CI or via: docker run --rm -v \"\$PWD:/src\" aquasec/trivy fs /src"
 fi

@@ -15,5 +15,5 @@
 
 ## 2. Politique CI/CD
 - Jenkins n'ignore pas les tests Java ou Python. Le test des poids YOLO (`ai-worker/tests/test_yolo_weights.py`) utilise `pytest.importorskip("ultralytics")` et apparaît comme ignoré si `ultralytics` n'est pas installé.
-- Les tests Flutter et la construction de l'APK sont ignorés par défaut (`RUN_FLUTTER=false`) et s'exécutent uniquement si ce paramètre est activé.
+- Les tests Flutter restent disponibles dans le projet, mais ne sont pas exécutés par ce pipeline.
 - Un échec de test empêche l'image et le déploiement de ce service. Les branches parallèles continuent ; les services déployés localement par les branches réussies sont restaurés par le rollback de post-actions si le build échoue. Un échec de SonarQube, Trivy ou de la vérification finale fait également échouer le build.
